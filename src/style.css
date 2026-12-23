@@ -1470,8 +1470,7 @@ button[aria-pressed="true"].desktop-boost,
   padding: 6px 8px;
 }
 .click-mode button[aria-pressed="true"],
-.quick-dest button:hover,
-.aircraft-picker button[aria-selected="true"] {
+.quick-dest button:hover {
   background: #a4f4be22;
   border-color: #a4f4be99;
   color: #a4f4be;
@@ -1503,14 +1502,6 @@ button[aria-pressed="true"].desktop-boost,
   letter-spacing: 1.4px;
   color: #a8bdc7;
 }
-.aircraft-picker button {
-  text-align: left;
-  border: 1px solid #ffffff16;
-  background: #0d1a22;
-  color: #f5ffff;
-  border-radius: 5px;
-  padding: 8px 9px;
-}
 .aircraft-picker button strong {
   display: block;
   font-size: 10px;
@@ -1525,26 +1516,64 @@ button[aria-pressed="true"].desktop-boost,
 .aircraft-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  align-items: stretch;
+  gap: 8px;
   min-width: 0;
   height: auto;
+  text-align: left;
+  border: 1px solid #ffffff16;
+  background: #0d1a22;
+  color: #f5ffff;
+  border-radius: 5px;
+  padding: 10px 12px;
+}
+.aircraft-card:has(> button[aria-selected="true"]) {
+  background: #a4f4be22;
+  border-color: #a4f4be99;
+  color: #a4f4be;
+}
+.aircraft-card.locked {
+  border-color: #f3c14a55;
+}
+.aircraft-card.locked:has(> button[aria-selected="true"]) {
+  border-color: #a4f4be99;
 }
 .aircraft-card > button[role="option"] {
   flex: 1 1 auto;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-}
-.aircraft-card .unlock-buy,
-.aircraft-card .unlock-buy-spacer {
-  margin-top: auto;
+  width: 100%;
+  min-width: 0;
   min-height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  border-radius: 0;
+  text-align: left;
 }
-.aircraft-card .unlock-buy-spacer {
-  display: block;
+.aircraft-card .unlock-buy {
+  align-self: flex-start;
+  margin-top: auto;
+  max-width: 100%;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #a4f4be66;
+  background: #123028;
+  color: #d7efe4;
+  border-radius: 999px;
+  font-size: 10px;
+  letter-spacing: 0.3px;
+  text-align: center;
+  white-space: nowrap;
 }
-.aircraft-card.locked > button[role="option"] {
-  border-color: #f3c14a55;
+.aircraft-card .unlock-buy:focus-visible,
+.aircraft-card > button[role="option"]:focus-visible {
+  outline: 2px solid #a4f4be;
+  outline-offset: 2px;
 }
 .aircraft-state {
   color: #d7efe4 !important;
@@ -1562,8 +1591,7 @@ button[aria-pressed="true"].desktop-boost,
   height: 100%;
   background: #a4f4be;
 }
-.aircraft-picker .unlock-buy,
-.aircraft-picker .all-fleet-pass {
+.aircraft-picker .unlock-buy {
   font-size: 10px;
   letter-spacing: 0.3px;
 }
@@ -2339,7 +2367,6 @@ footer > div {
 .click-mode button,
 .clear-dest,
 .route-swap button,
-.aircraft-picker button,
 .ground-start {
   min-height: 44px;
   padding: 10px 12px;
@@ -2428,6 +2455,17 @@ footer > div {
 @media (max-width: 420px) {
   .aircraft-picker {
     grid-template-columns: 1fr;
+  }
+  .aircraft-card.locked {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 0;
+  }
+  .aircraft-card.locked .unlock-buy {
+    margin-top: 0;
+    align-self: center;
   }
   .paywall-plans,
   .paywall-form {

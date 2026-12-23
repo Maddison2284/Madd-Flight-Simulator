@@ -2327,6 +2327,7 @@ function App() {
                     className={`aircraft-card${locked ? " locked" : ""}`}
                     data-aircraft-card={item.id}
                     data-locked={locked ? "1" : "0"}
+                    onClick={() => chooseAircraft(item.id)}
                   >
                     <button
                       type="button"
@@ -2358,13 +2359,19 @@ function App() {
                         className="unlock-buy"
                         data-unlock-sku={item.id}
                         disabled={unlockBusy === item.id}
-                        onClick={() => void buyUnlock(item.id)}
+                        aria-label={
+                          unlockBusy === item.id
+                            ? `Starting checkout for ${item.name}`
+                            : `Unlock ${item.name} for ${slot.priceLabel}`
+                        }
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          void buyUnlock(item.id);
+                        }}
                       >
                         {unlockBusy === item.id ? "Starting checkout…" : `Unlock ${slot.priceLabel}`}
                       </button>
-                    ) : (
-                      <span className="unlock-buy-spacer" aria-hidden="true" />
-                    )}
+                    ) : null}
                   </div>
                 );
               })}
