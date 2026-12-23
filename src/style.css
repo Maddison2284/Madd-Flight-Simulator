@@ -1514,6 +1514,68 @@ button[aria-pressed="true"].desktop-boost,
   color: #7c95a3;
   font-size: 8px;
 }
+.aircraft-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.aircraft-card.locked > button[role="option"] {
+  border-color: #f3c14a55;
+}
+.aircraft-state {
+  color: #d7efe4 !important;
+}
+.unlock-progress {
+  display: block;
+  margin-top: 6px;
+  height: 4px;
+  border-radius: 99px;
+  background: #ffffff14;
+  overflow: hidden;
+}
+.unlock-progress i {
+  display: block;
+  height: 100%;
+  background: #a4f4be;
+}
+.aircraft-picker .unlock-buy,
+.aircraft-picker .all-fleet-pass {
+  font-size: 10px;
+  letter-spacing: 0.3px;
+}
+.aircraft-picker .all-fleet-pass {
+  grid-column: 1 / -1;
+  text-align: left;
+  border-color: #a4f4be66;
+  background: #123028;
+}
+.aircraft-picker .all-fleet-pass small {
+  display: block;
+  margin-top: 3px;
+  color: #a8bdc7;
+  font-size: 8px;
+}
+.unlock-error {
+  grid-column: 1 / -1;
+  margin: 4px 0 0;
+  color: #f3c14a;
+  font-size: 11px;
+}
+.unlock-toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(210px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #123028f0;
+  border: 1px solid #a4f4be66;
+  color: #eaf2f4;
+  font: 12px "DM Sans", sans-serif;
+  max-width: calc(100vw - 24px);
+}
 .heading-strip {
   min-width: 280px;
   padding: 8px 18px 10px;

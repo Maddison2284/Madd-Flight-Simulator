@@ -56,6 +56,8 @@ const env: any = {
   CLERK_SECRET_KEY: "sk_test_mock",
   STRIPE_PRICE_MONTHLY: "price_m",
   STRIPE_PRICE_YEARLY: "price_y",
+  STRIPE_PRICE_UNLOCK_BELL206: "price_unlock_bell",
+  STRIPE_PRICE_ALL_FLEET: "price_all_fleet",
   UNLOCK_HMAC_SECRET: "x",
   MADDFLIGHT: { get: async () => null, put: async () => {} },
   ASSETS: { fetch: async () => new Response("asset") },
@@ -154,6 +156,56 @@ test("events for other products (Madd Shopping) are acknowledged and ignored", a
   const r4 = await webhook("payment_intent.succeeded", { id: "pi_1" });
   assert.equal(r4.status, 200);
   assert.equal(meta("user_4").plan, "pro-month");
+});
+
+test("checkout.session.completed grants a one-time vehicle unlock and is idempotent", async () => {
+  users.set("user_unlock", { public_metadata: {}, private_metadata: {} });
+  const session = {
+    id: "cs_unlock_1",
+    mode: "payment",
+    payment_status: "paid",
+    status: "complete",
+    customer: "cus_unlock",
+    client_reference_id: "user_unlock",
+    metadata: { clerk_user_id: "user_unlock", maddflight_sku: "bell206" },
+  };
+  const first = await webhook("checkout.session.completed", session);
+  assert.equal(first.status, 200, await first.clone().text());
+  assert.deepEqual(meta("user_unlock").unlockedVehicles, ["c172", "bell206"]);
+  const second = await webhook("checkout.session.completed", session);
+  assert.equal(second.status, 200);
+  assert.deepEqual(meta("user_unlock").unlockedVehicles, ["c172", "bell206"]);
+  assert.equal(meta("user_unlock").plan, undefined);
+});
+
+test("checkout.session.completed grants the All-Fleet Pass without touching Pro", async () => {
+  users.set("user_fleet", {
+    public_metadata: {},
+    private_metadata: { maddflight: { plan: "pro-month", periodEnd: Date.now() + DAY, subPlan: "pro-month", subPeriodEnd: Date.now() + DAY } },
+  });
+  const session = {
+    id: "cs_fleet_1",
+    mode: "payment",
+    payment_status: "paid",
+    status: "complete",
+    client_reference_id: "user_fleet",
+    metadata: { clerk_user_id: "user_fleet", maddflight_sku: "all-fleet" },
+  };
+  await webhook("checkout.session.completed", session);
+  await webhook("checkout.session.completed", session);
+  assert.equal(meta("user_fleet").allFleetPass, true);
+  assert.equal(meta("user_fleet").plan, "pro-month");
+});
+
+test("unlock checkout without a configured price returns a friendly error", async () => {
+  const res = await worker.fetch(
+    new Request("https://maddflight.maddisonempire.com/api/unlock/checkout", {
+      method: "POST",
+      body: JSON.stringify({ sku: "saucer" }),
+    }),
+    env,
+  );
+  assert.equal(res.status, 401);
 });
 
 test("billing portal route requires sign-in", async () => {

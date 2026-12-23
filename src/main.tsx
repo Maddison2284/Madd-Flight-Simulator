@@ -87,7 +87,19 @@ import { AdminPage } from "./AdminPage";
 import { pushRecent, quickAirports, readRecent } from "./recent-airports";
 import { Paywall, formatTrialClock } from "./Paywall";
 import { BillingPanel, subscriptionSummary } from "./BillingPanel";
-import { useEntitlement } from "./entitlement-client";
+import { useEntitlement, type EntitlementState } from "./entitlement-client";
+import {
+  ALL_FLEET_PRICE_LABEL,
+  ALL_FLEET_SKU,
+  STARTER_AIRCRAFT_ID,
+  VEHICLE_LADDER,
+  isVehicleUnlocked,
+  ownsAllCurrentVehicles,
+  progressLabel,
+  resolveFlyableAircraftId,
+  vehicleStatus,
+  type UnlockState,
+} from "./progression";
 const cameraModes = ["chase", "cockpit", "wing", "front"] as const;
 const cameraLabels: Record<string, string> = {
   chase: "Chase",
@@ -155,6 +167,16 @@ function controlHint(a: { engine: string; id: string }): string {
   if (a.engine === "rotor")
     return "R / + = Up (collective) · F / − = Down · H = hover · W/A/S/D cyclic · Q/E pedals";
   return "+ / − throttle · W/S or ↑↓ pitch · A/D or ←→ roll · Q/E rudder · B boost" + (hasRetractableGear(a.id) ? " · G gear up / down" : "");
+}
+
+function unlockStateFromEntitlement(state: EntitlementState | null): UnlockState {
+  if (!state) return { flightTimeMs: 0, unlockedVehicles: [STARTER_AIRCRAFT_ID], allFleetPass: false };
+  return {
+    admin: state.isAdmin,
+    flightTimeMs: state.flightTimeMs ?? state.trialUsedMs ?? 0,
+    unlockedVehicles: state.unlockedVehicles,
+    allFleetPass: Boolean(state.allFleetPass),
+  };
 }
 const clerkPublishableKey = (
   import.meta.env.VITE_CLERK_PUBLISHABLE_KEY || ""
@@ -273,9 +295,9 @@ function App() {
       lon: initial.lon,
       name: "San Francisco Bay",
     }),
-    [alt, setAlt] = useState(3000),
+    [alt, setAlt] = useState(() => aircraftById(readAircraftId()).defaultAltFt),
     [heading, setHeading] = useState(90),
-    [speed, setSpeed] = useState(230);
+    [speed, setSpeed] = useState(() => aircraftById(readAircraftId()).defaultSpeedKt);
   const [touchVisible, setTouchVisible] = useState(
     () =>
       window.matchMedia("(any-pointer: coarse)").matches ||
@@ -326,6 +348,9 @@ function App() {
   );
   const [credits, setCredits] = useState(false);
   const [flightHint, setFlightHint] = useState(false);
+  const [unlockToast, setUnlockToast] = useState("");
+  const [unlockBusy, setUnlockBusy] = useState("");
+  const [unlockError, setUnlockError] = useState("");
   const [paywall, setPaywall] = useState(false);
   // Reopen the sign-in box when Clerk returns to one of its hash steps
   // (Google OAuth return, email verification, etc.); otherwise nothing is
@@ -1213,7 +1238,9 @@ function App() {
           boost: flight.current.boost,
           engine: aircraftRef.current.engine,
           afterburner:
-            aircraftRef.current.id === "fighter" &&
+            (aircraftRef.current.id === "fighter" ||
+              aircraftRef.current.id === "sr71" ||
+              aircraftRef.current.id === "shuttle") &&
             (flight.current.throttle > 0.85 || flight.current.boost),
         });
         ui = now;
@@ -1345,6 +1372,15 @@ function App() {
     if (!entitlement.canFly) {
       setPaywall(true);
       setBillingError("");
+      return;
+    }
+    const unlocks = unlockStateFromEntitlement(entitlement.state);
+    if (!isVehicleUnlocked(aircraft.id, unlocks)) {
+      const fallback = resolveFlyableAircraftId(aircraft.id, unlocks);
+      chooseAircraft(fallback);
+      setUnlockError(
+        `${aircraft.name} is locked. Fly more hours or unlock it, or continue in the ${aircraftById(fallback).name}.`,
+      );
       return;
     }
     const v = viewer.current;
@@ -1560,6 +1596,18 @@ function App() {
     if (entitlement.state) setTrialMs(entitlement.state.trialRemainingMs);
   }, [entitlement.state]);
   useEffect(() => {
+    if (!entitlement.state) return;
+    const unlocks = unlockStateFromEntitlement(entitlement.state);
+    if (!isVehicleUnlocked(aircraftId, unlocks)) {
+      chooseAircraft(resolveFlyableAircraftId(aircraftId, unlocks));
+    }
+  }, [entitlement.state, aircraftId]);
+  useEffect(() => {
+    if (!unlockToast) return;
+    const timer = window.setTimeout(() => setUnlockToast(""), 5000);
+    return () => window.clearTimeout(timer);
+  }, [unlockToast]);
+  useEffect(() => {
     if (!isSignedIn) return;
     const params = new URLSearchParams(window.location.search);
     if (params.get("checkout") !== "success") return;
@@ -1579,7 +1627,7 @@ function App() {
       .finally(() => setBillingBusy(false));
   }, [isSignedIn]);
   useEffect(() => {
-    if (!flying || !isSignedIn || entitlement.state?.entitled) return;
+    if (!flying || !isSignedIn) return;
     let last = performance.now();
     const timer = window.setInterval(() => {
       if (paused.current) {
@@ -1592,11 +1640,20 @@ function App() {
       void entitlement
         .withToken("/api/trial/heartbeat", {
           method: "POST",
-          body: JSON.stringify({ elapsedMs }),
+          body: JSON.stringify({ elapsedMs, aircraftId: aircraftRef.current.id }),
         })
         .then((data) => {
           const remaining = (data as { trialRemainingMs?: number }).trialRemainingMs ?? 0;
           setTrialMs(remaining);
+          const unlockedNow = (data as { newlyUnlocked?: string[] }).newlyUnlocked || [];
+          if (unlockedNow.length) {
+            const names = unlockedNow.map((id) => aircraftById(id).name).join(", ");
+            setUnlockToast(`Unlocked ${names} by flying`);
+          }
+          if ((data as { aircraftDenied?: boolean }).aircraftDenied) {
+            const fallback = (data as { flyableAircraftId?: string }).flyableAircraftId || STARTER_AIRCRAFT_ID;
+            chooseAircraft(fallback);
+          }
           if (remaining <= 0 && !(data as { entitled?: boolean }).entitled) {
             paused.current = true;
             setPause(true);
@@ -1615,15 +1672,35 @@ function App() {
         .catch(() => {});
     }, 8000);
     return () => window.clearInterval(timer);
-  }, [flying, isSignedIn, entitlement.state?.entitled]);
+  }, [flying, isSignedIn]);
   const chooseAircraft = (id: string) => {
     const next = aircraftById(id);
     setAircraftId(next.id);
     persistAircraftId(next.id);
     setAlt(next.defaultAltFt);
     setSpeed(next.defaultSpeedKt);
+    setUnlockError("");
     const plane = planeEntity.current;
     if (plane?.model) plane.model.uri = new C.ConstantProperty(next.uri);
+  };
+  const buyUnlock = async (sku: string) => {
+    if (!isSignedIn) {
+      setAuthOpen(true);
+      return;
+    }
+    setUnlockBusy(sku);
+    setUnlockError("");
+    try {
+      const session = await entitlement.withToken<{ url: string }>("/api/unlock/checkout", {
+        method: "POST",
+        body: JSON.stringify({ sku }),
+      });
+      if (session.url) window.location.href = session.url;
+    } catch (err) {
+      setUnlockError(err instanceof Error ? err.message : "Could not start unlock checkout.");
+    } finally {
+      setUnlockBusy("");
+    }
   };
   const soundLabel = muted ? "🔇 Sound off" : audioState === "running" ? "🔊 Sound on" : "🔈 Tap for sound";
   const toggleMute = () => {
@@ -1947,6 +2024,11 @@ function App() {
           Drag to look around · scroll to zoom · O autopilot · M mute · [ ] or G for gauges · ? for controls
         </div>
       )}
+      {unlockToast && (
+        <div className="unlock-toast" role="status">
+          {unlockToast}
+        </div>
+      )}
       {!flying ? (
         <>
           <section className="panel dispatch">
@@ -2230,20 +2312,76 @@ function App() {
               </span>
             </label>
             <div className="aircraft-picker" role="listbox" aria-label="Aircraft">
-              <div className="aircraft-picker-label">AIRCRAFT</div>
-              {AIRCRAFT.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="option"
-                  aria-selected={aircraftId === item.id}
-                  data-aircraft-option={item.id}
-                  onClick={() => chooseAircraft(item.id)}
-                >
-                  <strong>{item.name}</strong>
-                  <small>{item.blurb}</small>
-                </button>
-              ))}
+              <div className="aircraft-picker-label">AIRCRAFT · FLY TO UNLOCK OR PAY TO UNLOCK</div>
+              {VEHICLE_LADDER.map((slot) => {
+                const item = aircraftById(slot.id);
+                const unlocks = unlockStateFromEntitlement(entitlement.state);
+                const status = vehicleStatus(item.id, unlocks)!;
+                const locked = !status.unlocked;
+                return (
+                  <div
+                    key={item.id}
+                    className={`aircraft-card${locked ? " locked" : ""}`}
+                    data-aircraft-card={item.id}
+                    data-locked={locked ? "1" : "0"}
+                  >
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={aircraftId === item.id}
+                      data-aircraft-option={item.id}
+                      onClick={() => chooseAircraft(item.id)}
+                    >
+                      <strong>{item.name}</strong>
+                      <small>{item.blurb}</small>
+                      <small className="aircraft-state">
+                        {status.hoursRequired <= 0
+                          ? "Free starter"
+                          : locked
+                            ? progressLabel(status)
+                            : status.purchased
+                              ? "Unlocked · purchased"
+                              : "Unlocked"}
+                      </small>
+                      {locked && (
+                        <span className="unlock-progress" aria-hidden="true">
+                          <i style={{ width: `${Math.round(status.progress * 100)}%` }} />
+                        </span>
+                      )}
+                    </button>
+                    {locked && slot.priceCents > 0 && (
+                      <button
+                        type="button"
+                        className="unlock-buy"
+                        data-unlock-sku={item.id}
+                        disabled={unlockBusy === item.id}
+                        onClick={() => void buyUnlock(item.id)}
+                      >
+                        {unlockBusy === item.id ? "Starting checkout…" : `Unlock ${slot.priceLabel}`}
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+              {!ownsAllCurrentVehicles(unlockStateFromEntitlement(entitlement.state)) &&
+                !entitlement.state?.allFleetPass &&
+                !entitlement.state?.isAdmin && (
+                  <button
+                    type="button"
+                    className="all-fleet-pass"
+                    data-unlock-sku={ALL_FLEET_SKU}
+                    disabled={unlockBusy === ALL_FLEET_SKU}
+                    onClick={() => void buyUnlock(ALL_FLEET_SKU)}
+                  >
+                    All-Fleet Pass {ALL_FLEET_PRICE_LABEL}
+                    <small>One-time · unlocks every current and future aircraft</small>
+                  </button>
+                )}
+              {unlockError && (
+                <p className="unlock-error" role="alert">
+                  {unlockError}
+                </p>
+              )}
             </div>
             <button className="launch" disabled={!ready} onClick={launch}>
               Start flight <span>↗</span>

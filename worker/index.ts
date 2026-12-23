@@ -26,6 +26,20 @@ import {
   type Entitlement,
   type TrialRecord,
 } from "../src/billing";
+import {
+  ALL_FLEET_SKU,
+  UNLOCK_UNCONFIGURED_MESSAGE,
+  VEHICLE_LADDER,
+  fleetStatus,
+  isKnownUnlockSku,
+  isVehicleUnlocked,
+  mergeVehicleUnlock,
+  newlyUnlockedByFlight,
+  resolveFlyableAircraftId,
+  unlockedVehicleIds,
+  vehicleById,
+  type UnlockState,
+} from "../src/progression";
 
 export interface Env {
   ASSETS: { fetch: (request: Request) => Promise<Response> };
@@ -39,6 +53,17 @@ export interface Env {
   GOOGLE_MAPS_API_KEY?: string;
   STRIPE_PRICE_MONTHLY: string;
   STRIPE_PRICE_YEARLY: string;
+  STRIPE_PRICE_UNLOCK_BELL206?: string;
+  STRIPE_PRICE_UNLOCK_EVTOL?: string;
+  STRIPE_PRICE_UNLOCK_CITATION?: string;
+  STRIPE_PRICE_UNLOCK_A320?: string;
+  STRIPE_PRICE_UNLOCK_B787?: string;
+  STRIPE_PRICE_UNLOCK_A380?: string;
+  STRIPE_PRICE_UNLOCK_FIGHTER?: string;
+  STRIPE_PRICE_UNLOCK_SR71?: string;
+  STRIPE_PRICE_UNLOCK_SHUTTLE?: string;
+  STRIPE_PRICE_UNLOCK_SAUCER?: string;
+  STRIPE_PRICE_ALL_FLEET?: string;
   /** Billing Portal configuration (cancel at period end, no proration). */
   STRIPE_PORTAL_CONFIG?: string;
   ENVIRONMENT?: string;
@@ -167,6 +192,32 @@ function entitlementFor(user: ClerkUser, trial: TrialRecord, now: number): Entit
   });
 }
 
+function unlockStateFor(user: ClerkUser, trial: TrialRecord): UnlockState {
+  const meta = readMeta(user);
+  return {
+    admin: user.isAdmin,
+    flightTimeMs: trial.ms,
+    unlockedVehicles: meta.unlockedVehicles,
+    allFleetPass: Boolean(meta.allFleetPass),
+  };
+}
+
+function unlockPriceId(env: Env, sku: string): string {
+  if (sku === ALL_FLEET_SKU) return (env.STRIPE_PRICE_ALL_FLEET || "").trim();
+  const spec = vehicleById(sku);
+  if (!spec?.envKey) return "";
+  return String((env as unknown as Record<string, string | undefined>)[spec.envKey] || "").trim();
+}
+
+function skuForUnlockPrice(env: Env, priceId: string): string | null {
+  if (!priceId) return null;
+  if (priceId === unlockPriceId(env, ALL_FLEET_SKU)) return ALL_FLEET_SKU;
+  for (const vehicle of VEHICLE_LADDER) {
+    if (vehicle.envKey && priceId === unlockPriceId(env, vehicle.id)) return vehicle.id;
+  }
+  return null;
+}
+
 function canFly(ent: Entitlement): boolean {
   return ent.entitled || ent.trialRemainingMs > 0;
 }
@@ -185,15 +236,29 @@ function nowPlusYears(years: number): number {
   return Date.now() + years * 365 * 24 * 60 * 60 * 1000;
 }
 
-async function publicEntitlement(env: Env, user: ClerkUser, trial: TrialRecord, now: number) {
+async function publicEntitlement(
+  env: Env,
+  user: ClerkUser,
+  trial: TrialRecord,
+  now: number,
+  extra: Record<string, unknown> = {},
+) {
   const entitlement = entitlementFor(user, trial, now);
   const token = await signToken(env, user, entitlement);
+  const unlocks = unlockStateFor(user, trial);
   return {
     userId: user.id,
     email: user.email,
     isAdmin: user.isAdmin,
     ...entitlement,
     token,
+    flightTimeMs: trial.ms,
+    flightHours: trial.ms / 3_600_000,
+    unlockedVehicles: unlockedVehicleIds(unlocks),
+    allFleetPass: Boolean(unlocks.allFleetPass),
+    vehicles: fleetStatus(unlocks),
+    flyableAircraftId: resolveFlyableAircraftId(undefined, unlocks),
+    ...extra,
   };
 }
 
@@ -236,6 +301,21 @@ async function handleConfig(env: Env) {
       month: { id: env.STRIPE_PRICE_MONTHLY, amount: 499, interval: "month", label: "$4.99 / month" },
       year: { id: env.STRIPE_PRICE_YEARLY, amount: 2999, interval: "year", label: "$29.99 / year" },
     },
+    unlocks: {
+      allFleet: {
+        sku: ALL_FLEET_SKU,
+        amount: 2499,
+        label: "$24.99",
+        configured: Boolean(unlockPriceId(env, ALL_FLEET_SKU)),
+      },
+      vehicles: VEHICLE_LADDER.filter((v) => v.priceCents > 0).map((v) => ({
+        sku: v.id,
+        amount: v.priceCents,
+        label: v.priceLabel,
+        hours: v.hours,
+        configured: Boolean(unlockPriceId(env, v.id)),
+      })),
+    },
   });
 }
 
@@ -252,10 +332,12 @@ async function handleHeartbeat(request: Request, env: Env) {
   const body = (await request.json().catch(() => ({}))) as {
     elapsedMs?: number;
     debugExpire?: boolean;
+    aircraftId?: string;
   };
   const debugHeader = request.headers.get("x-maddflight-debug") || "";
   const debugOk = Boolean(env.TRIAL_DEBUG_SECRET && timingSafeEqual(debugHeader, env.TRIAL_DEBUG_SECRET));
   let trial = await loadTrial(env, user.id);
+  const prevMs = trial.ms;
   const now = Date.now();
   if (body.debugExpire && debugOk) {
     trial = { ms: 5 * 60 * 1000, updatedAt: now };
@@ -263,7 +345,16 @@ async function handleHeartbeat(request: Request, env: Env) {
     trial = applyTrialHeartbeat(trial, Number(body.elapsedMs) || 0, now);
   }
   await saveTrial(env, user.id, trial);
-  return json(await publicEntitlement(env, user, trial, now));
+  const unlocks = unlockStateFor(user, trial);
+  const requested = typeof body.aircraftId === "string" ? body.aircraftId : "";
+  const flyable = resolveFlyableAircraftId(requested || undefined, unlocks);
+  return json(
+    await publicEntitlement(env, user, trial, now, {
+      newlyUnlocked: newlyUnlockedByFlight(prevMs, trial.ms, unlocks),
+      flyableAircraftId: flyable,
+      aircraftDenied: Boolean(requested && !isVehicleUnlocked(requested, unlocks)),
+    }),
+  );
 }
 
 async function handleMapsKey(request: Request, env: Env) {
@@ -286,6 +377,60 @@ async function ensureCustomer(env: Env, user: ClerkUser): Promise<string> {
   })) as { id: string };
   await writeMeta(env, user.id, { stripeCustomerId: created.id });
   return created.id;
+}
+
+async function handleUnlockCheckout(request: Request, env: Env) {
+  const user = await requireUser(request, env);
+  if (isResponse(user)) return user;
+  const body = (await request.json().catch(() => ({}))) as { sku?: string };
+  const sku = String(body.sku || "");
+  if (!isKnownUnlockSku(sku)) return json({ error: "Choose a vehicle unlock or the All-Fleet Pass." }, 400);
+  const trial = await loadTrial(env, user.id);
+  const unlocks = unlockStateFor(user, trial);
+  if (sku === ALL_FLEET_SKU && unlocks.allFleetPass) {
+    return json({ error: "You already own the All-Fleet Pass." }, 409);
+  }
+  if (sku !== ALL_FLEET_SKU && isVehicleUnlocked(sku, unlocks) && (unlocks.allFleetPass || (unlocks.unlockedVehicles || []).includes(sku))) {
+    return json({ error: "This aircraft is already unlocked on your account." }, 409);
+  }
+  const priceId = unlockPriceId(env, sku);
+  if (!priceId) return json({ error: UNLOCK_UNCONFIGURED_MESSAGE }, 503);
+  const customer = await ensureCustomer(env, user);
+  const session = (await stripe(env, "POST", "/v1/checkout/sessions", {
+    mode: "payment",
+    customer,
+    client_reference_id: user.id,
+    "line_items[0][price]": priceId,
+    "line_items[0][quantity]": "1",
+    success_url: `${SITE}/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
+    cancel_url: `${SITE}/?checkout=cancel`,
+    "metadata[clerk_user_id]": user.id,
+    "metadata[maddflight_sku]": sku,
+    "payment_intent_data[metadata][clerk_user_id]": user.id,
+    "payment_intent_data[metadata][maddflight_sku]": sku,
+    "automatic_tax[enabled]": "false",
+  })) as { id: string; url: string };
+  return json({ id: session.id, url: session.url });
+}
+
+async function grantCheckoutUnlock(env: Env, userId: string, sku: string) {
+  if (!isKnownUnlockSku(sku)) return;
+  await updateMeta(env, userId, (meta) => ({ ...meta, ...mergeVehicleUnlock(meta, sku) }));
+}
+
+async function skuFromCheckoutSession(env: Env, session: Record<string, unknown>): Promise<string | null> {
+  const metaSku = String((session.metadata as { maddflight_sku?: string } | undefined)?.maddflight_sku || "");
+  if (isKnownUnlockSku(metaSku)) return metaSku;
+  const sessionId = String(session.id || "");
+  if (!sessionId.startsWith("cs_")) return null;
+  const items = (await stripe(env, "GET", `/v1/checkout/sessions/${sessionId}/line_items?limit=5`)) as {
+    data?: Array<{ price?: { id?: string } }>;
+  };
+  for (const item of items.data || []) {
+    const sku = skuForUnlockPrice(env, item.price?.id || "");
+    if (sku) return sku;
+  }
+  return null;
 }
 
 async function handleCheckout(request: Request, env: Env) {
@@ -416,7 +561,9 @@ async function handleVerify(request: Request, env: Env) {
     subscription?: string;
     payment_status?: string;
     status?: string;
-    metadata?: { clerk_user_id?: string };
+    metadata?: { clerk_user_id?: string; maddflight_sku?: string };
+    mode?: string;
+    id?: string;
   };
   const owner = session.metadata?.clerk_user_id || session.client_reference_id;
   if (owner !== user.id) return json({ error: "This checkout session belongs to a different account." }, 403);
@@ -429,6 +576,9 @@ async function handleVerify(request: Request, env: Env) {
       unknown
     >;
     await grantSubscription(env, user.id, sub, session.customer);
+  } else {
+    const sku = await skuFromCheckoutSession(env, session as unknown as Record<string, unknown>);
+    if (sku) await grantCheckoutUnlock(env, user.id, sku);
   }
   const trial = await loadTrial(env, user.id);
   return json(await publicEntitlement(env, user, trial, Date.now()));
@@ -608,6 +758,12 @@ async function handleStripeWebhook(request: Request, env: Env) {
         unknown
       >;
       if (isOurSubscription(env, sub)) await grantSubscription(env, userId, sub, obj.customer as string);
+    } else if (userId && (obj.mode === "payment" || !subscriptionId)) {
+      const paid = obj.payment_status === "paid" || obj.status === "complete";
+      if (paid) {
+        const sku = await skuFromCheckoutSession(env, obj);
+        if (sku) await grantCheckoutUnlock(env, userId, sku);
+      }
     }
   } else if (
     event.type === "customer.subscription.created" ||
@@ -714,6 +870,7 @@ export default {
       if (method === "POST" && path === "/api/trial/heartbeat") return await handleHeartbeat(request, env);
       if (method === "GET" && path === "/api/maps-key") return await handleMapsKey(request, env);
       if (method === "POST" && path === "/api/checkout") return await handleCheckout(request, env);
+      if (method === "POST" && path === "/api/unlock/checkout") return await handleUnlockCheckout(request, env);
       if (method === "GET" && path === "/api/checkout/verify") return await handleVerify(request, env);
       if (method === "POST" && path === "/api/restore") return await handleRestore(request, env);
       if (method === "POST" && path === "/api/codes/redeem") return await handleRedeem(request, env);
