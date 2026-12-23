@@ -569,6 +569,10 @@ input:focus-visible {
     top: 100px;
     padding: 18px;
   }
+  .dispatch-footer {
+    margin: 0 -18px -18px;
+    padding: 10px 18px 14px;
+  }
   .dispatch h1 {
     font-size: 37px;
     margin: 15px 0 10px;
@@ -1484,9 +1488,13 @@ button[aria-pressed="true"].desktop-boost,
 .aircraft-picker {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 7px;
+  grid-auto-rows: max-content;
+  align-content: start;
+  align-items: stretch;
+  gap: 8px;
   margin-top: 8px;
   padding-top: 16px;
+  padding-bottom: 8px;
   border-top: 1px solid #ffffff12;
 }
 .aircraft-picker-label {
@@ -1513,6 +1521,96 @@ button[aria-pressed="true"].desktop-boost,
   margin-top: 3px;
   color: #7c95a3;
   font-size: 8px;
+}
+.aircraft-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  height: auto;
+}
+.aircraft-card > button[role="option"] {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+.aircraft-card .unlock-buy,
+.aircraft-card .unlock-buy-spacer {
+  margin-top: auto;
+  min-height: 44px;
+}
+.aircraft-card .unlock-buy-spacer {
+  display: block;
+}
+.aircraft-card.locked > button[role="option"] {
+  border-color: #f3c14a55;
+}
+.aircraft-state {
+  color: #d7efe4 !important;
+}
+.unlock-progress {
+  display: block;
+  margin-top: 6px;
+  height: 4px;
+  border-radius: 99px;
+  background: #ffffff14;
+  overflow: hidden;
+}
+.unlock-progress i {
+  display: block;
+  height: 100%;
+  background: #a4f4be;
+}
+.aircraft-picker .unlock-buy,
+.aircraft-picker .all-fleet-pass {
+  font-size: 10px;
+  letter-spacing: 0.3px;
+}
+.dispatch-footer .all-fleet-pass {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: 1px solid #a4f4be66;
+  background: #123028;
+  color: #f5ffff;
+  border-radius: 5px;
+  padding: 10px 12px;
+  min-height: 44px;
+  font-size: 12px;
+  letter-spacing: 0.3px;
+}
+.dispatch-footer .all-fleet-pass small {
+  display: block;
+  margin-top: 3px;
+  color: #a8bdc7;
+  font-size: 9px;
+}
+.aircraft-picker .all-fleet-pass small {
+  display: block;
+  margin-top: 3px;
+  color: #a8bdc7;
+  font-size: 8px;
+}
+.unlock-error {
+  margin: 4px 0 0;
+  color: #f3c14a;
+  font-size: 11px;
+}
+.unlock-toast {
+  position: absolute;
+  left: 50%;
+  bottom: calc(210px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: #123028f0;
+  border: 1px solid #a4f4be66;
+  color: #eaf2f4;
+  font: 12px "DM Sans", sans-serif;
+  max-width: calc(100vw - 24px);
 }
 .heading-strip {
   min-width: 280px;
@@ -2166,10 +2264,41 @@ header kbd {
   bottom: calc(var(--chrome-bottom, 52px) + 8px);
   max-height: none;
   width: min(370px, calc(100% - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+.dispatch-head {
+  flex: 0 0 auto;
+  min-height: 0;
+  max-height: 42%;
   overflow-x: hidden;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+}
+.aircraft-picker {
+  flex: 1 1 auto;
+  min-height: 148px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #a4f4be66 transparent;
+}
+.dispatch-footer {
+  flex: 0 0 auto;
+  margin: 0 -25px -25px;
+  padding: 12px 25px 16px;
+  background: #0c1a23;
+  border-top: 1px solid #ffffff14;
+  box-shadow: 0 -12px 18px #0c1a23;
+}
+.dispatch-footer .launch {
+  margin-top: 10px;
 }
 .places {
   max-height: calc(100svh - var(--chrome-top, 126px) - var(--chrome-bottom, 52px) - 24px);
@@ -2217,10 +2346,8 @@ footer > div {
 }
 .launch {
   min-height: 48px;
-  position: sticky;
-  bottom: 0;
+  position: relative;
   z-index: 2;
-  box-shadow: 0 -10px 18px #0c1a23;
 }
 
 .help,

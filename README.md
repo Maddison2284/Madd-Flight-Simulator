@@ -34,6 +34,10 @@ The default app makes **no Google requests**. To opt in, supply your own Google 
 
 Google photorealistic 3D coverage varies worldwide. The OpenStreetMap globe remains underneath the tiles, providing fallback outside coverage and after tile errors. Disable Google 3D to stop further tile loading. Optional World Terrain improves clearance in mountainous areas; terrain usage is subject to your Cesium ion plan. With no token, the fallback is a sea-level ellipsoid, **not a global elevation dataset**.
 
+## Aircraft progression
+
+The hangar lists all 11 aircraft. The Cessna 172 is the free starter. Every other aircraft unlocks by lifetime flight hours **or** a one-time purchase; the $24.99 All-Fleet Pass unlocks the current fleet and any aircraft added later. Madd-Flight Pro still only removes the 5-minute trial cap. Admin accounts fly free with every vehicle unlocked. Paid unlock checkout stays disabled until the Worker `STRIPE_PRICE_UNLOCK_*` and `STRIPE_PRICE_ALL_FLEET` vars are set; flight-hour unlocks still work.
+
 ## Flying
 
 Click the 3D view after interacting with inputs to focus flight controls.

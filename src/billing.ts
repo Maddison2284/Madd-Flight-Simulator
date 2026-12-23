@@ -203,6 +203,10 @@ export type BillingMeta = {
   cancelAtPeriodEnd?: boolean;
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
+  /** One-time vehicle purchases. Flight-hour unlocks are derived, not stored. */
+  unlockedVehicles?: string[];
+  /** Durable All-Fleet Pass: unlocks every current and future vehicle. */
+  allFleetPass?: boolean;
 };
 
 export type GrantParts = {

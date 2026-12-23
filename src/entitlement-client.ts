@@ -1,12 +1,20 @@
 import { useAuth } from "@clerk/react";
 import { useCallback, useEffect, useState } from "react";
 import type { Entitlement } from "./billing";
+import type { VehicleStatus } from "./progression";
 
 export type EntitlementState = Entitlement & {
   userId: string;
   email: string | null;
   isAdmin: boolean;
   token: string | null;
+  flightTimeMs?: number;
+  flightHours?: number;
+  unlockedVehicles?: string[];
+  allFleetPass?: boolean;
+  vehicles?: VehicleStatus[];
+  newlyUnlocked?: string[];
+  flyableAircraftId?: string;
 };
 
 const TOKEN_KEY = "maddflight-unlock-token";

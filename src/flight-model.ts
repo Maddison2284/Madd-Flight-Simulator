@@ -11,7 +11,7 @@ import { clamp, spawn, step, type Controls, type Flight } from "./physics";
 
 /** Rotorcraft params for hover-capable aircraft, or null for fixed-wing. */
 export function rotorParams(aircraft: Aircraft): RotorcraftParams | null {
-  if (aircraft.engine === "rotor") return HELI;
+  if (aircraft.engine === "rotor") return aircraft.hover ?? HELI;
   if (aircraft.engine === "saucer") return aircraft.hover ?? HELI;
   return null;
 }

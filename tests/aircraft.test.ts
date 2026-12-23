@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 import { AIRCRAFT, DEFAULT_AIRCRAFT_ID, aircraftById, stallKnots } from "../src/aircraft.ts";
 import { DEFAULT_PERFORMANCE, spawn, step } from "../src/physics.ts";
 
-test("catalog has 4–8 commercial-ok aircraft with model files", () => {
-  assert.ok(AIRCRAFT.length >= 4 && AIRCRAFT.length <= 8);
+test("catalog has the 11-aircraft v1 ladder with commercial-ok model files", () => {
+  assert.equal(AIRCRAFT.length, 11);
+  assert.equal(DEFAULT_AIRCRAFT_ID, "c172");
   for (const item of AIRCRAFT) {
     assert.ok(item.uri.startsWith("/models/"));
     const path = new URL(`../public${item.uri}`, import.meta.url);

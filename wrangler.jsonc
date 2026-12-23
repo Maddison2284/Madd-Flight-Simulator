@@ -26,6 +26,17 @@
     "CLERK_PUBLISHABLE_KEY": "pk_live_Y2xlcmsubWFkZGZsaWdodC5tYWRkaXNvbmVtcGlyZS5jb20k",
     "STRIPE_PRICE_MONTHLY": "price_1UafIACMbFeei8oAcHIWEMdv",
     "STRIPE_PRICE_YEARLY": "price_1UafIACMbFeei8oAmF0aOPOe",
+    "STRIPE_PRICE_UNLOCK_BELL206": "price_1UpxuWCMbFeei8oA3Ox0SB4x",
+    "STRIPE_PRICE_UNLOCK_EVTOL": "price_1UpxuZCMbFeei8oA19bTbmWp",
+    "STRIPE_PRICE_UNLOCK_CITATION": "price_1UpxucCMbFeei8oAFZh8tAVT",
+    "STRIPE_PRICE_UNLOCK_A320": "price_1UpxueCMbFeei8oAuw1jRJfL",
+    "STRIPE_PRICE_UNLOCK_B787": "price_1UpxugCMbFeei8oAGYm41AT8",
+    "STRIPE_PRICE_UNLOCK_A380": "price_1UpxulCMbFeei8oAcdgNhbvv",
+    "STRIPE_PRICE_UNLOCK_FIGHTER": "price_1UpxunCMbFeei8oA8zdsIPJQ",
+    "STRIPE_PRICE_UNLOCK_SR71": "price_1UpxupCMbFeei8oAWPNyYjJE",
+    "STRIPE_PRICE_UNLOCK_SHUTTLE": "price_1UpxutCMbFeei8oAP2v322w4",
+    "STRIPE_PRICE_UNLOCK_SAUCER": "price_1UpxuvCMbFeei8oAxXfNaqpZ",
+    "STRIPE_PRICE_ALL_FLEET": "price_1UpxuxCMbFeei8oAANOdvnOL",
     "STRIPE_PORTAL_CONFIG": "bpc_1UaoKeCMbFeei8oANpryAIQL",
     "CLERK_FAPI": "clerk.maddflight.maddisonempire.com"
   }

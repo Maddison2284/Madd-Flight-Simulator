@@ -9,8 +9,9 @@ export type CockpitKind = "sixpack" | "glass" | "airbus" | "heli" | "hud";
 
 export function cockpitKind(aircraft: Pick<Aircraft, "id" | "engine">): CockpitKind {
   if (aircraft.id === "c172") return "sixpack";
-  if (aircraft.id === "a320") return "airbus";
-  if (aircraft.id === "fighter" || aircraft.engine === "saucer") return "hud";
+  if (aircraft.id === "a320" || aircraft.id === "b787" || aircraft.id === "a380") return "airbus";
+  if (aircraft.id === "fighter" || aircraft.id === "sr71" || aircraft.id === "shuttle" || aircraft.engine === "saucer")
+    return "hud";
   if (aircraft.engine === "rotor") return "heli";
   return "glass";
 }

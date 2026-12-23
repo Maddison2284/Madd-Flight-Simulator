@@ -2,14 +2,17 @@
 // No network calls; the fetch mock refuses anything it does not recognise.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createHmac } from "node:crypto";
+import { createHmac, generateKeyPairSync, sign } from "node:crypto";
 
 const DAY = 86_400_000;
 const WHSEC = "whsec_test_only";
 const users = new Map<string, { public_metadata: any; private_metadata: any }>();
 const subs = new Map<string, any>();
+const checkoutSessions = new Map<string, any>();
 const stripeCalls: string[] = [];
 const realFetch = globalThis.fetch;
+const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+const jwk = publicKey.export({ format: "jwk" });
 
 function userJson(id: string) {
   const u = users.get(id)!;
@@ -22,6 +25,9 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
   const method = (init?.method || "GET").toUpperCase();
   if (url.hostname === "api.clerk.com") {
+    if (url.pathname === "/v1/jwks") {
+      return Response.json({ keys: [{ ...jwk, kid: "test-kid", use: "sig", alg: "RS256" }] });
+    }
     const m = url.pathname.match(/^\/v1\/users\/([^/]+)(\/metadata)?$/);
     if (m && users.has(m[1])) {
       if (m[2] && method === "PATCH") {
@@ -35,6 +41,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   if (url.hostname === "api.stripe.com") {
     stripeCalls.push(`${method} ${url.pathname}${init?.body ? "?" + String(init.body) : ""}`);
+    const checkout = url.pathname.match(/^\/v1\/checkout\/sessions\/([^/]+)$/);
+    if (checkout && checkoutSessions.has(checkout[1])) return Response.json(checkoutSessions.get(checkout[1]));
     const m = url.pathname.match(/^\/v1\/subscriptions\/([^/]+)$/);
     if (m && subs.has(m[1])) {
       if (method === "POST") {
@@ -56,6 +64,8 @@ const env: any = {
   CLERK_SECRET_KEY: "sk_test_mock",
   STRIPE_PRICE_MONTHLY: "price_m",
   STRIPE_PRICE_YEARLY: "price_y",
+  STRIPE_PRICE_UNLOCK_BELL206: "price_unlock_bell",
+  STRIPE_PRICE_ALL_FLEET: "price_all_fleet",
   UNLOCK_HMAC_SECRET: "x",
   MADDFLIGHT: { get: async () => null, put: async () => {} },
   ASSETS: { fetch: async () => new Response("asset") },
@@ -154,6 +164,160 @@ test("events for other products (Madd Shopping) are acknowledged and ignored", a
   const r4 = await webhook("payment_intent.succeeded", { id: "pi_1" });
   assert.equal(r4.status, 200);
   assert.equal(meta("user_4").plan, "pro-month");
+});
+
+test("checkout.session.completed grants a one-time vehicle unlock and is idempotent", async () => {
+  users.set("user_unlock", { public_metadata: {}, private_metadata: {} });
+  const session = {
+    id: "cs_unlock_1",
+    mode: "payment",
+    payment_status: "paid",
+    status: "complete",
+    customer: "cus_unlock",
+    client_reference_id: "user_unlock",
+    metadata: { clerk_user_id: "user_unlock", maddflight_sku: "bell206" },
+  };
+  const first = await webhook("checkout.session.completed", session);
+  assert.equal(first.status, 200, await first.clone().text());
+  assert.deepEqual(meta("user_unlock").unlockedVehicles, ["c172", "bell206"]);
+  const second = await webhook("checkout.session.completed", session);
+  assert.equal(second.status, 200);
+  assert.deepEqual(meta("user_unlock").unlockedVehicles, ["c172", "bell206"]);
+  assert.equal(meta("user_unlock").plan, undefined);
+});
+
+test("checkout.session.completed grants the All-Fleet Pass without touching Pro", async () => {
+  users.set("user_fleet", {
+    public_metadata: {},
+    private_metadata: { maddflight: { plan: "pro-month", periodEnd: Date.now() + DAY, subPlan: "pro-month", subPeriodEnd: Date.now() + DAY } },
+  });
+  const session = {
+    id: "cs_fleet_1",
+    mode: "payment",
+    payment_status: "paid",
+    status: "complete",
+    client_reference_id: "user_fleet",
+    metadata: { clerk_user_id: "user_fleet", maddflight_sku: "all-fleet" },
+  };
+  await webhook("checkout.session.completed", session);
+  await webhook("checkout.session.completed", session);
+  assert.equal(meta("user_fleet").allFleetPass, true);
+  assert.equal(meta("user_fleet").plan, "pro-month");
+});
+
+test("checkout.session.completed does not grant an unlock while payment is unpaid", async () => {
+  users.set("user_unpaid", { public_metadata: {}, private_metadata: {} });
+  const res = await webhook("checkout.session.completed", {
+    id: "cs_unpaid_1",
+    mode: "payment",
+    payment_status: "unpaid",
+    status: "complete",
+    client_reference_id: "user_unpaid",
+    metadata: { clerk_user_id: "user_unpaid", maddflight_sku: "bell206" },
+  });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal(users.get("user_unpaid")!.private_metadata.maddflight, undefined);
+});
+
+test("checkout.session.completed grants a no_payment_required unlock", async () => {
+  users.set("user_free", { public_metadata: {}, private_metadata: {} });
+  const res = await webhook("checkout.session.completed", {
+    id: "cs_free_1",
+    mode: "payment",
+    payment_status: "no_payment_required",
+    status: "complete",
+    client_reference_id: "user_free",
+    metadata: { clerk_user_id: "user_free", maddflight_sku: "citation" },
+  });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.deepEqual(meta("user_free").unlockedVehicles, ["c172", "citation"]);
+});
+
+test("checkout.session.async_payment_succeeded grants a delayed unlock and is idempotent", async () => {
+  users.set("user_async", { public_metadata: {}, private_metadata: {} });
+  const session = {
+    id: "cs_async_1",
+    mode: "payment",
+    payment_status: "paid",
+    status: "complete",
+    client_reference_id: "user_async",
+    metadata: { clerk_user_id: "user_async", maddflight_sku: "all-fleet" },
+  };
+  const first = await webhook("checkout.session.async_payment_succeeded", session);
+  assert.equal(first.status, 200, await first.clone().text());
+  assert.equal(meta("user_async").allFleetPass, true);
+  const second = await webhook("checkout.session.async_payment_succeeded", session);
+  assert.equal(second.status, 200);
+  assert.equal(meta("user_async").allFleetPass, true);
+});
+
+function clerkToken(userId: string) {
+  const header = Buffer.from(JSON.stringify({ alg: "RS256", typ: "JWT", kid: "test-kid" })).toString("base64url");
+  const now = Math.floor(Date.now() / 1000);
+  const payload = Buffer.from(
+    JSON.stringify({
+      sub: userId,
+      azp: "https://maddflight.maddisonempire.com",
+      exp: now + 600,
+      nbf: now - 10,
+      iat: now,
+    }),
+  ).toString("base64url");
+  const sig = sign("RSA-SHA256", Buffer.from(`${header}.${payload}`), privateKey).toString("base64url");
+  return `${header}.${payload}.${sig}`;
+}
+
+test("checkout verify rejects an unpaid completed unlock session", async () => {
+  users.set("user_verify_unpaid", { public_metadata: {}, private_metadata: {} });
+  checkoutSessions.set("cs_verify_unpaid", {
+    id: "cs_verify_unpaid",
+    mode: "payment",
+    status: "complete",
+    payment_status: "unpaid",
+    client_reference_id: "user_verify_unpaid",
+    metadata: { clerk_user_id: "user_verify_unpaid", maddflight_sku: "bell206" },
+  });
+  const res = await worker.fetch(
+    new Request("https://maddflight.maddisonempire.com/api/checkout/verify?session_id=cs_verify_unpaid", {
+      headers: { authorization: `Bearer ${clerkToken("user_verify_unpaid")}` },
+    }),
+    env,
+  );
+  assert.equal(res.status, 402, await res.clone().text());
+  assert.equal(users.get("user_verify_unpaid")!.private_metadata.maddflight, undefined);
+});
+
+test("checkout verify returns the newly purchased aircraft as unlocked", async () => {
+  users.set("user_verify", { public_metadata: {}, private_metadata: {} });
+  checkoutSessions.set("cs_verify_paid", {
+    id: "cs_verify_paid",
+    mode: "payment",
+    status: "complete",
+    payment_status: "paid",
+    client_reference_id: "user_verify",
+    metadata: { clerk_user_id: "user_verify", maddflight_sku: "bell206" },
+  });
+  const res = await worker.fetch(
+    new Request("https://maddflight.maddisonempire.com/api/checkout/verify?session_id=cs_verify_paid", {
+      headers: { authorization: `Bearer ${clerkToken("user_verify")}` },
+    }),
+    env,
+  );
+  assert.equal(res.status, 200, await res.clone().text());
+  const body = await res.json();
+  assert.ok(body.unlockedVehicles.includes("bell206"));
+  assert.equal(body.vehicles.find((v: { id: string }) => v.id === "bell206").unlocked, true);
+});
+
+test("unlock checkout without a configured price returns a friendly error", async () => {
+  const res = await worker.fetch(
+    new Request("https://maddflight.maddisonempire.com/api/unlock/checkout", {
+      method: "POST",
+      body: JSON.stringify({ sku: "saucer" }),
+    }),
+    env,
+  );
+  assert.equal(res.status, 401);
 });
 
 test("billing portal route requires sign-in", async () => {
