@@ -2032,6 +2032,7 @@ function App() {
       {!flying ? (
         <>
           <section className="panel dispatch">
+            <div className="dispatch-head">
             <div className="eyebrow">
               FLIGHT PLANNER <span>01 / DEPARTURE</span>
             </div>
@@ -2311,6 +2312,7 @@ function App() {
                   : "(take off from here)"}
               </span>
             </label>
+            </div>
             <div className="aircraft-picker" role="listbox" aria-label="Aircraft">
               <div className="aircraft-picker-label">AIRCRAFT · FLY TO UNLOCK OR PAY TO UNLOCK</div>
               {VEHICLE_LADDER.map((slot) => {
@@ -2349,7 +2351,7 @@ function App() {
                         </span>
                       )}
                     </button>
-                    {locked && slot.priceCents > 0 && (
+                    {locked && slot.priceCents > 0 ? (
                       <button
                         type="button"
                         className="unlock-buy"
@@ -2359,10 +2361,14 @@ function App() {
                       >
                         {unlockBusy === item.id ? "Starting checkout…" : `Unlock ${slot.priceLabel}`}
                       </button>
+                    ) : (
+                      <span className="unlock-buy-spacer" aria-hidden="true" />
                     )}
                   </div>
                 );
               })}
+            </div>
+            <div className="dispatch-footer">
               {!ownsAllCurrentVehicles(unlockStateFromEntitlement(entitlement.state)) &&
                 !entitlement.state?.allFleetPass &&
                 !entitlement.state?.isAdmin && (
@@ -2382,12 +2388,12 @@ function App() {
                   {unlockError}
                 </p>
               )}
-            </div>
-            <button className="launch" disabled={!ready} onClick={launch}>
-              Start flight <span>↗</span>
-            </button>
-            <div className="panel-foot">
-              NO RUNWAY REQUIRED <span>SPAWN & FLY</span>
+              <button className="launch" disabled={!ready} onClick={launch}>
+                Start flight <span>↗</span>
+              </button>
+              <div className="panel-foot">
+                NO RUNWAY REQUIRED <span>SPAWN & FLY</span>
+              </div>
             </div>
           </section>
           <aside className="places">
