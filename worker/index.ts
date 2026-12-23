@@ -413,9 +413,42 @@ async function handleUnlockCheckout(request: Request, env: Env) {
   return json({ id: session.id, url: session.url });
 }
 
+/** Stripe Checkout payment_status values that mean the charge has settled.
+ * `complete` alone is not enough: delayed methods can finish Checkout unpaid. */
+function checkoutPaymentSettled(paymentStatus: unknown): boolean {
+  return paymentStatus === "paid" || paymentStatus === "no_payment_required";
+}
+
 async function grantCheckoutUnlock(env: Env, userId: string, sku: string) {
   if (!isKnownUnlockSku(sku)) return;
   await updateMeta(env, userId, (meta) => ({ ...meta, ...mergeVehicleUnlock(meta, sku) }));
+}
+
+/** Re-read Clerk metadata after a grant so the entitlement response is not stale. */
+async function refreshUserMetadata(env: Env, user: ClerkUser): Promise<ClerkUser> {
+  const fresh = await clerk(env).users.getUser(user.id);
+  return {
+    ...user,
+    publicMetadata: (fresh.publicMetadata || {}) as Record<string, unknown>,
+    privateMetadata: (fresh.privateMetadata || {}) as Record<string, unknown>,
+  };
+}
+
+async function fulfillPaidCheckoutSession(env: Env, obj: Record<string, unknown>) {
+  const subscriptionId = obj.subscription as string | undefined;
+  const userId =
+    (obj.metadata as { clerk_user_id?: string } | undefined)?.clerk_user_id ||
+    (obj.client_reference_id as string | undefined);
+  // Madd Shopping checkouts carry no Clerk user and no Pro subscription.
+  if (subscriptionId && userId) {
+    const sub = (await stripe(env, "GET", `/v1/subscriptions/${subscriptionId}`)) as Record<string, unknown>;
+    if (isOurSubscription(env, sub)) await grantSubscription(env, userId, sub, obj.customer as string);
+    return;
+  }
+  if (userId && (obj.mode === "payment" || !subscriptionId) && checkoutPaymentSettled(obj.payment_status)) {
+    const sku = await skuFromCheckoutSession(env, obj);
+    if (sku) await grantCheckoutUnlock(env, userId, sku);
+  }
 }
 
 async function skuFromCheckoutSession(env: Env, session: Record<string, unknown>): Promise<string | null> {
@@ -567,21 +600,28 @@ async function handleVerify(request: Request, env: Env) {
   };
   const owner = session.metadata?.clerk_user_id || session.client_reference_id;
   if (owner !== user.id) return json({ error: "This checkout session belongs to a different account." }, 403);
-  if (session.status !== "complete" && session.payment_status !== "paid") {
-    return json({ error: "Checkout is not complete yet." }, 402);
-  }
   if (session.subscription) {
+    if (session.status !== "complete" && session.payment_status !== "paid") {
+      return json({ error: "Checkout is not complete yet." }, 402);
+    }
     const sub = (await stripe(env, "GET", `/v1/subscriptions/${session.subscription}`)) as Record<
       string,
       unknown
     >;
     await grantSubscription(env, user.id, sub, session.customer);
   } else {
-    const sku = await skuFromCheckoutSession(env, session as unknown as Record<string, unknown>);
+    if (session.status !== "complete") {
+      return json({ error: "Checkout is not complete yet." }, 402);
+    }
+    if (!checkoutPaymentSettled(session.payment_status)) {
+      return json({ error: "Payment is not settled yet. The unlock will appear once payment succeeds." }, 402);
+    }
+    const sku = await skuFromCheckoutSession(env, { ...session, id: sessionId } as unknown as Record<string, unknown>);
     if (sku) await grantCheckoutUnlock(env, user.id, sku);
   }
+  const fresh = await refreshUserMetadata(env, user);
   const trial = await loadTrial(env, user.id);
-  return json(await publicEntitlement(env, user, trial, Date.now()));
+  return json(await publicEntitlement(env, fresh, trial, Date.now()));
 }
 
 async function handleRestore(request: Request, env: Env) {
@@ -747,24 +787,8 @@ async function handleStripeWebhook(request: Request, env: Env) {
   }
   const event = JSON.parse(raw) as { type: string; data: { object: Record<string, unknown> } };
   const obj = event.data.object;
-  if (event.type === "checkout.session.completed") {
-    const subscriptionId = obj.subscription as string | undefined;
-    const userId = (obj.metadata as { clerk_user_id?: string } | undefined)?.clerk_user_id ||
-      (obj.client_reference_id as string | undefined);
-    // Madd Shopping checkouts carry no Clerk user and no Pro subscription.
-    if (subscriptionId && userId) {
-      const sub = (await stripe(env, "GET", `/v1/subscriptions/${subscriptionId}`)) as Record<
-        string,
-        unknown
-      >;
-      if (isOurSubscription(env, sub)) await grantSubscription(env, userId, sub, obj.customer as string);
-    } else if (userId && (obj.mode === "payment" || !subscriptionId)) {
-      const paid = obj.payment_status === "paid" || obj.status === "complete";
-      if (paid) {
-        const sku = await skuFromCheckoutSession(env, obj);
-        if (sku) await grantCheckoutUnlock(env, userId, sku);
-      }
-    }
+  if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
+    await fulfillPaidCheckoutSession(env, obj);
   } else if (
     event.type === "customer.subscription.created" ||
     event.type === "customer.subscription.updated" ||

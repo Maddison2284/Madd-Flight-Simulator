@@ -1616,10 +1616,11 @@ function App() {
     setBillingBusy(true);
     void entitlement
       .withToken(`/api/checkout/verify?session_id=${encodeURIComponent(sessionId)}`)
-      .then(() => {
+      .then(async () => {
         window.history.replaceState({}, "", "/");
         setPaywall(false);
         setBillingError("");
+        await entitlement.refresh();
       })
       .catch((err) =>
         setBillingError(err instanceof Error ? err.message : "Could not verify checkout."),
