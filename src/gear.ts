@@ -1,9 +1,12 @@
 /** Retractable landing gear: state, timing and node poses.
  *
- * Only aircraft whose GLB has separate gear nodes can retract (today: the
- * stealth fighter). The airliner and Citation GLBs are single merged meshes,
- * the Cessna 172 has fixed gear, the helicopter has skids and the saucer has
- * none, so they report `retractable: false`.
+ * Only aircraft whose GLB has separate gear nodes can retract: the stealth
+ * fighter (authored that way) plus the Citation and SR-71, whose gear islands
+ * are split into named nodes by scripts/rig-gear.mjs. The A320 / 787 / A380
+ * GLBs have no landing-gear geometry, the shuttle stack has none deployed,
+ * the Cessna 172 has fixed gear, the helicopter has skids, the eVTOL has
+ * fixed pads and the saucer has fixed hover legs, so they report
+ * `retractable: false`.
  *
  * Pure math only (no Cesium import) so it is unit-testable in Node; rotors.ts
  * turns the poses into Cesium TranslationRotationScale values. */
@@ -11,7 +14,7 @@
 export type Quat = [number, number, number, number];
 export type Vec3 = [number, number, number];
 /** Applied as node.originalMatrix × TRS (Cesium nodeTransformations). */
-export type NodePose = { t: Vec3; q: Quat };
+export type NodePose = { t: Vec3; q: Quat; s?: number };
 
 /** Full retract / extend time (s). */
 export const GEAR_CYCLE_S = 1.6;
@@ -64,11 +67,38 @@ export const GEAR_RIGS: Record<string, Part[]> = {
       orig: [-0.48585546016693115, 0.5569726824760437, 0.4356391131877899, 0.5137552618980408],
     },
   ],
+  // Citation native frame: Y up, nose −X, span ±Z. Nose gear folds forward
+  // (−X); mains fold inboard. Pivots sit at the top of each extracted island.
+  citation: [
+    { node: "gear_main_L", kind: "leg", axis: X, deg: 90, lift: [0.15, 0.35, -0.15] },
+    { node: "gear_main_R", kind: "leg", axis: X, deg: -90, lift: [0.15, 0.35, 0.15] },
+    { node: "gear_nose", kind: "leg", axis: Z, deg: -90, lift: [0.1, 0.4, 0] },
+  ],
+  // SR-71 native frame: Y up, nose +Z. The main bay is only ~0.6 m tall, so
+  // the folded wheels are drawn in and then hidden rather than lifted through
+  // the upper skin.
+  sr71: [
+    { node: "gear_main_L", kind: "leg", axis: Z, deg: -90, lift: [-0.15, -0.05, 0] },
+    { node: "gear_main_R", kind: "leg", axis: Z, deg: 90, lift: [0.15, -0.05, 0] },
+    { node: "gear_nose", kind: "leg", axis: X, deg: -90, lift: [0, 0.15, 0.1] },
+  ],
 };
 
-export const GEAR_NODES: string[] = Object.values(GEAR_RIGS)
-  .flat()
-  .map((p) => p.node);
+/** Citation and SR-71 have closed skins and shallow bays. Once the legs have
+ * folded, shrink them into the bay so no wheel or strut can poke through. */
+const HIDE_WHEN_UP = new Set(["citation", "sr71"]);
+export function gearHideScale(aircraftId: string, pos: number) {
+  if (!HIDE_WHEN_UP.has(aircraftId)) return 1;
+  return 1 - 0.98 * smooth((pos - 0.62) / 0.38);
+}
+
+export const GEAR_NODES: string[] = [
+  ...new Set(
+    Object.values(GEAR_RIGS)
+      .flat()
+      .map((p) => p.node),
+  ),
+];
 
 export const hasRetractableGear = (aircraftId: string) => Boolean(GEAR_RIGS[aircraftId]);
 
@@ -160,10 +190,11 @@ export function gearPoses(aircraftId: string, pos: number): Record<string, NodeP
     const k = p.kind === "leg" ? legs : doors;
     const r = axisAngle(p.axis, p.deg * k);
     const d: Vec3 = [p.lift[0] * k, p.lift[1] * k, p.lift[2] * k];
-    if (!p.orig) out[p.node] = { t: d, q: r };
+    const s = gearHideScale(aircraftId, pos);
+    if (!p.orig) out[p.node] = { t: d, q: r, s };
     else {
       const qi = qinv(p.orig);
-      out[p.node] = { t: rotateVec(qi, d), q: qmul(qmul(qi, r), p.orig) };
+      out[p.node] = { t: rotateVec(qi, d), q: qmul(qmul(qi, r), p.orig), s };
     }
   }
   return out;

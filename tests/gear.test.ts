@@ -7,6 +7,7 @@ import {
   GEAR_NODES,
   GearAnimator,
   gearPhases,
+  gearHideScale,
   gearPoses,
   gearStatus,
   gearWarning,
@@ -21,9 +22,10 @@ import { type Flight } from "../src/physics.ts";
 
 const fighter = aircraftById("fighter");
 
-test("only the fighter has retractable gear", () => {
-  assert.equal(hasRetractableGear("fighter"), true);
-  for (const id of ["c172", "citation", "a320", "bell206", "saucer"]) assert.equal(hasRetractableGear(id), false, id);
+test("retractable gear is only on aircraft whose models can fold cleanly", () => {
+  for (const id of ["fighter", "citation", "sr71"]) assert.equal(hasRetractableGear(id), true, id);
+  for (const id of ["c172", "a320", "b787", "a380", "bell206", "evtol", "shuttle", "saucer"])
+    assert.equal(hasRetractableGear(id), false, id);
   assert.deepEqual(
     [...GEAR_NODES].sort(),
     ["gear_door_main_L", "gear_door_main_R", "gear_door_nose_L", "gear_door_nose_R", "gear_main_L", "gear_main_R", "gear_nose"],
@@ -37,6 +39,9 @@ test("G toggles up and down in the air; locked down on the ground", () => {
   assert.deepEqual(toggleGear({ ...air, gearUp: true }, "fighter"), { gearUp: false });
   assert.deepEqual(toggleGear({ ...air, onGround: true }, "fighter"), { gearUp: false, refused: "ground" });
   assert.deepEqual(toggleGear(air, "c172"), { gearUp: false, refused: "fixed" });
+  assert.deepEqual(toggleGear(air, "citation"), { gearUp: true });
+  assert.deepEqual(toggleGear(air, "sr71"), { gearUp: true });
+  assert.deepEqual(toggleGear(air, "a320"), { gearUp: false, refused: "fixed" });
   assert.deepEqual(toggleGear({ ...air, crashed: true }, "fighter"), { gearUp: false });
 });
 
@@ -45,6 +50,9 @@ test("gear starts down on the ground and up above 500 ft", () => {
   assert.equal(initialGearUp("fighter", false, 100), false);
   assert.equal(initialGearUp("fighter", false, 1219), true);
   assert.equal(initialGearUp("c172", false, 1219), false);
+  assert.equal(initialGearUp("citation", false, 1219), true);
+  assert.equal(initialGearUp("sr71", true, 0), false);
+  assert.equal(initialGearUp("a380", false, 1219), false);
 });
 
 test("retraction animates over ~1.6 s: legs first, doors last", () => {
@@ -87,6 +95,33 @@ test("gear poses: identity when down, legs folded into the belly when up", () =>
   // Doors move (rotate) when closed.
   assert.ok(Math.abs(up.gear_door_main_L.q[3]) < 0.99);
   assert.deepEqual(gearPoses("c172", 1), {});
+});
+
+test("citation and SR-71 gear fold inboard / forward when retracted", () => {
+  const cit = gearPoses("citation", 1);
+  // Citation nose is −X: nose strut (−Y) folds toward −X.
+  const cn = rotateVec(cit.gear_nose.q, [0, -1, 0]);
+  assert.ok(cn[0] < -0.99, `citation nose ${cn}`);
+  // Mains fold inboard (toward Z = 0).
+  const cl = rotateVec(cit.gear_main_L.q, [0, -1, 0]);
+  const cr = rotateVec(cit.gear_main_R.q, [0, -1, 0]);
+  assert.ok(cl[2] < -0.99 && Math.abs(cl[1]) < 1e-6, `citation L ${cl}`);
+  assert.ok(cr[2] > 0.99 && Math.abs(cr[1]) < 1e-6, `citation R ${cr}`);
+
+  const sr = gearPoses("sr71", 1);
+  const sn = rotateVec(sr.gear_nose.q, [0, -1, 0]);
+  assert.ok(sn[2] > 0.99, `sr71 nose ${sn}`);
+  const sl = rotateVec(sr.gear_main_L.q, [0, -1, 0]);
+  const srr = rotateVec(sr.gear_main_R.q, [0, -1, 0]);
+  assert.ok(sl[0] < -0.99 && Math.abs(sl[1]) < 1e-6, `sr71 L ${sl}`);
+  assert.ok(srr[0] > 0.99 && Math.abs(srr[1]) < 1e-6, `sr71 R ${srr}`);
+  // Fully retracted Citation / SR-71 gear shrinks into the closed bay.
+  assert.equal(gearHideScale("fighter", 1), 1);
+  assert.equal(gearHideScale("citation", 0), 1);
+  assert.ok(gearHideScale("citation", 1) < 0.05);
+  assert.ok(gearHideScale("sr71", 1) < 0.05);
+  assert.ok((cit.gear_main_L.s ?? 1) < 0.05);
+  assert.ok((sr.gear_nose.s ?? 1) < 0.05);
 });
 
 test("animator snaps on reset and follows the command", () => {

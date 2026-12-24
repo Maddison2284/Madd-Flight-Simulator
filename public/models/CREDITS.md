@@ -16,7 +16,7 @@ All assets below are commercial-OK (CC0 or CC BY 4.0). No NC/ND, no ripped game 
 - Redistributed/optimized as a webp GLB by gods-eye-view (bilawalsidhu)
 - Source: https://github.com/bilawalsidhu/gods-eye-view
 - License: https://creativecommons.org/licenses/by/4.0/
-- Modifications: used as published in gods-eye-view; spinning engine fan discs added inside the intakes (fan art drawn by MADD Flight, CC0; scripts/rig-fans.mjs)
+- Modifications: used as published in gods-eye-view; spinning engine fan discs added inside the intakes (fan art drawn by MADD Flight, CC0; scripts/rig-fans.mjs); landing-gear islands split into named retractable nodes (scripts/rig-gear.mjs)
 
 ### Airbus A320, logo-free (`public/models/a320.glb`)
 - Author: amvlab
@@ -53,7 +53,7 @@ All assets below are commercial-OK (CC0 or CC BY 4.0). No NC/ND, no ripped game 
 - Source: https://sketchfab.com/3d-models/sr-71a-blackbird-61-7962-duxford-00c24dd3549a4f429dd1a0a2469e9ba4
 - License: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/)
 - Distribution used: https://airmuseums.co.uk/models/aircraft/lockheed-sr-71-blackbird.glb (Sketchfab download requires a login; this is the same author's CC0 GLB)
-- Modifications: used as published
+- Modifications: landing-gear islands split into named retractable nodes and meshopt decompressed for that edit (scripts/rig-gear.mjs)
 
 ### Space Shuttle (`public/models/shuttle.glb`)
 - Author: NASA / Michael D. Carbajal
