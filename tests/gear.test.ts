@@ -7,6 +7,7 @@ import {
   GEAR_NODES,
   GearAnimator,
   gearPhases,
+  gearHideScale,
   gearPoses,
   gearStatus,
   gearWarning,
@@ -114,6 +115,13 @@ test("citation and SR-71 gear fold inboard / forward when retracted", () => {
   const srr = rotateVec(sr.gear_main_R.q, [0, -1, 0]);
   assert.ok(sl[0] < -0.99 && Math.abs(sl[1]) < 1e-6, `sr71 L ${sl}`);
   assert.ok(srr[0] > 0.99 && Math.abs(srr[1]) < 1e-6, `sr71 R ${srr}`);
+  // Fully retracted Citation / SR-71 gear shrinks into the closed bay.
+  assert.equal(gearHideScale("fighter", 1), 1);
+  assert.equal(gearHideScale("citation", 0), 1);
+  assert.ok(gearHideScale("citation", 1) < 0.05);
+  assert.ok(gearHideScale("sr71", 1) < 0.05);
+  assert.ok((cit.gear_main_L.s ?? 1) < 0.05);
+  assert.ok((sr.gear_nose.s ?? 1) < 0.05);
 });
 
 test("animator snaps on reset and follows the command", () => {

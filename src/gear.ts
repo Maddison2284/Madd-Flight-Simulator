@@ -14,7 +14,7 @@
 export type Quat = [number, number, number, number];
 export type Vec3 = [number, number, number];
 /** Applied as node.originalMatrix × TRS (Cesium nodeTransformations). */
-export type NodePose = { t: Vec3; q: Quat };
+export type NodePose = { t: Vec3; q: Quat; s?: number };
 
 /** Full retract / extend time (s). */
 export const GEAR_CYCLE_S = 1.6;
@@ -70,17 +70,27 @@ export const GEAR_RIGS: Record<string, Part[]> = {
   // Citation native frame: Y up, nose −X, span ±Z. Nose gear folds forward
   // (−X); mains fold inboard. Pivots sit at the top of each extracted island.
   citation: [
-    { node: "gear_main_L", kind: "leg", axis: X, deg: 90, lift: [0, 0.55, 0] },
-    { node: "gear_main_R", kind: "leg", axis: X, deg: -90, lift: [0, 0.55, 0] },
-    { node: "gear_nose", kind: "leg", axis: Z, deg: -90, lift: [0, 0.55, 0] },
+    { node: "gear_main_L", kind: "leg", axis: X, deg: 90, lift: [0.15, 0.35, -0.15] },
+    { node: "gear_main_R", kind: "leg", axis: X, deg: -90, lift: [0.15, 0.35, 0.15] },
+    { node: "gear_nose", kind: "leg", axis: Z, deg: -90, lift: [0.1, 0.4, 0] },
   ],
-  // SR-71 native frame: Y up, nose +Z. Same fold sense as the fighter.
+  // SR-71 native frame: Y up, nose +Z. The main bay is only ~0.6 m tall, so
+  // the folded wheels are drawn in and then hidden rather than lifted through
+  // the upper skin.
   sr71: [
-    { node: "gear_main_L", kind: "leg", axis: Z, deg: -90, lift: [0, 0.85, 0] },
-    { node: "gear_main_R", kind: "leg", axis: Z, deg: 90, lift: [0, 0.85, 0] },
-    { node: "gear_nose", kind: "leg", axis: X, deg: -90, lift: [0, 0.7, 0] },
+    { node: "gear_main_L", kind: "leg", axis: Z, deg: -90, lift: [-0.15, -0.05, 0] },
+    { node: "gear_main_R", kind: "leg", axis: Z, deg: 90, lift: [0.15, -0.05, 0] },
+    { node: "gear_nose", kind: "leg", axis: X, deg: -90, lift: [0, 0.15, 0.1] },
   ],
 };
+
+/** Citation and SR-71 have closed skins and shallow bays. Once the legs have
+ * folded, shrink them into the bay so no wheel or strut can poke through. */
+const HIDE_WHEN_UP = new Set(["citation", "sr71"]);
+export function gearHideScale(aircraftId: string, pos: number) {
+  if (!HIDE_WHEN_UP.has(aircraftId)) return 1;
+  return 1 - 0.98 * smooth((pos - 0.62) / 0.38);
+}
 
 export const GEAR_NODES: string[] = [
   ...new Set(
@@ -180,10 +190,11 @@ export function gearPoses(aircraftId: string, pos: number): Record<string, NodeP
     const k = p.kind === "leg" ? legs : doors;
     const r = axisAngle(p.axis, p.deg * k);
     const d: Vec3 = [p.lift[0] * k, p.lift[1] * k, p.lift[2] * k];
-    if (!p.orig) out[p.node] = { t: d, q: r };
+    const s = gearHideScale(aircraftId, pos);
+    if (!p.orig) out[p.node] = { t: d, q: r, s };
     else {
       const qi = qinv(p.orig);
-      out[p.node] = { t: rotateVec(qi, d), q: qmul(qmul(qi, r), p.orig) };
+      out[p.node] = { t: rotateVec(qi, d), q: qmul(qmul(qi, r), p.orig), s };
     }
   }
   return out;

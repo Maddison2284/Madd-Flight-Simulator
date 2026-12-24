@@ -222,6 +222,8 @@ export class RotorAnimator {
           const t = trs.get(node) ?? new C.TranslationRotationScale();
           t.translation = new C.Cartesian3(p.t[0], p.t[1], p.t[2]);
           t.rotation = new C.Quaternion(p.q[0], p.q[1], p.q[2], p.q[3]);
+          const s = p.s ?? 1;
+          t.scale = new C.Cartesian3(s, s, s);
           trs.set(node, t);
           return t;
         }, false);

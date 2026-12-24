@@ -60,8 +60,8 @@ v.clock.onTick.addEventListener(() => {
     const enu = C.Transforms.eastNorthUpToFixedFrame(pos);
     const hr = (f.heading * Math.PI) / 180;
     // Camera on the aircraft's right side, slightly ahead and above.
-    const ahead = Number(q.get("ahead") || 1.2), side = Number(q.get("side") || 4.2);
-    const off = new C.Cartesian3(Math.cos(hr) * R * side + Math.sin(hr) * R * ahead, -Math.sin(hr) * R * side + Math.cos(hr) * R * ahead, R * 0.6);
+    const ahead = Number(q.get("ahead") || 1.2), side = Number(q.get("side") || 4.2), up = Number(q.get("up") || 0.6);
+    const off = new C.Cartesian3(Math.cos(hr) * R * side + Math.sin(hr) * R * ahead, -Math.sin(hr) * R * side + Math.cos(hr) * R * ahead, R * up);
     const cam = C.Matrix4.multiplyByPoint(enu, off, new C.Cartesian3());
     const dir = C.Cartesian3.normalize(C.Cartesian3.subtract(pos, cam, new C.Cartesian3()), new C.Cartesian3());
     v.camera.setView({ destination: cam, orientation: { direction: dir, up: C.Matrix4.multiplyByPointAsVector(enu, C.Cartesian3.UNIT_Z, new C.Cartesian3()) } });
