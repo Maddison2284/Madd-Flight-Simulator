@@ -2336,22 +2336,34 @@ function App() {
                       data-aircraft-option={item.id}
                       onClick={() => chooseAircraft(item.id)}
                     >
-                      <strong>{item.name}</strong>
-                      <small>{item.blurb}</small>
-                      <small className="aircraft-state">
-                        {status.hoursRequired <= 0
-                          ? "Free starter"
-                          : locked
-                            ? progressLabel(status)
-                            : status.purchased
-                              ? "Unlocked · purchased"
-                              : "Unlocked"}
-                      </small>
-                      {locked && (
-                        <span className="unlock-progress" aria-hidden="true">
-                          <i style={{ width: `${Math.round(status.progress * 100)}%` }} />
-                        </span>
-                      )}
+                      <img
+                        className="aircraft-thumb"
+                        src={`/thumbs/${item.id}.webp`}
+                        alt=""
+                        width={280}
+                        height={210}
+                        loading="lazy"
+                        decoding="async"
+                        data-aircraft-thumb={item.id}
+                      />
+                      <span className="aircraft-copy">
+                        <strong>{item.name}</strong>
+                        <small>{item.blurb}</small>
+                        <small className="aircraft-state">
+                          {status.hoursRequired <= 0
+                            ? "Free starter"
+                            : locked
+                              ? progressLabel(status)
+                              : status.purchased
+                                ? "Unlocked · purchased"
+                                : "Unlocked"}
+                        </small>
+                        {locked && (
+                          <span className="unlock-progress" aria-hidden="true">
+                            <i style={{ width: `${Math.round(status.progress * 100)}%` }} />
+                          </span>
+                        )}
+                      </span>
                     </button>
                     {locked && slot.priceCents > 0 ? (
                       <button

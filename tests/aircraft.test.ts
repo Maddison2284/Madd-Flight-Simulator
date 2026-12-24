@@ -15,6 +15,10 @@ test("catalog has the 11-aircraft v1 ladder with commercial-ok model files", () 
     assert.equal(bytes.readUInt32LE(4), 2);
     assert.equal(bytes.readUInt32LE(8), bytes.length);
     assert.ok(bytes.length > 1000);
+    const thumb = readFileSync(new URL(`../public/thumbs/${item.id}.webp`, import.meta.url));
+    assert.equal(thumb.subarray(0, 4).toString("ascii"), "RIFF");
+    assert.equal(thumb.subarray(8, 12).toString("ascii"), "WEBP");
+    assert.ok(thumb.length > 400);
     assert.match(item.credit.license, /CC0|CC BY/);
     assert.ok(item.performance.stallSpeed > 0);
     assert.ok(item.radiusMeters > 0);
