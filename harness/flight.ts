@@ -11,6 +11,7 @@ import { computeExteriorCamera, type ExteriorCameraMode } from "../src/camera";
 import { keyboardControls } from "../src/controls";
 import { gearHeight, rotorParams, spawnAircraft, stepAircraft } from "../src/flight-model";
 import { hoverTrimCollective } from "../src/heli";
+import { GearAnimator, hasRetractableGear } from "../src/gear";
 import { RotorAnimator } from "../src/rotors";
 const q = new URLSearchParams(location.search);
 const spec = aircraftById(q.get("id"));
@@ -24,10 +25,14 @@ v.scene.globe.baseColor = C.Color.fromCssColorString("#4f7a46");
 v.scene.backgroundColor = C.Color.fromCssColorString("#bcd3e6");
 for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) v.entities.add({ position: C.Cartesian3.fromDegrees(lon + i * 0.0006, lat + j * 0.0006, 0), point: { pixelSize: 5, color: i === 0 || j === 0 ? C.Color.YELLOW : C.Color.WHITE } });
 const rotors = new RotorAnimator();
+const gear = new GearAnimator();
+const startUp = hasRetractableGear(spec.id) && (q.get("gear") === "up" || (!onGround && q.get("gear") !== "down"));
+gear.reset(spec.id, startUp);
+if (hasRetractableGear(spec.id)) f = { ...f, gearUp: startUp };
 v.entities.add({
   position: new C.CallbackPositionProperty(() => C.Cartesian3.fromDegrees(f.lon, f.lat, f.alt), false),
   orientation: new C.CallbackProperty(() => modelOrientation(C.Cartesian3.fromDegrees(f.lon, f.lat, f.alt), f.heading, f.pitch, f.roll, spec.modelFix), false),
-  model: { uri: spec.uri, minimumPixelSize: 80, maximumScale: 1, nodeTransformations: rotors.nodeTransformations(() => spec) },
+  model: { uri: spec.uri, minimumPixelSize: 80, maximumScale: 1, nodeTransformations: rotors.nodeTransformations(() => spec, gear) },
 });
 const keys = new Set<string>();
 addEventListener("keydown", (e) => {
@@ -35,6 +40,7 @@ addEventListener("keydown", (e) => {
   keys.add(k);
   const rotor = rotorParams(spec);
   if (k === "h" && rotor) f = { ...f, throttle: hoverTrimCollective(f, 0, rotor) };
+  if (k === "g" && hasRetractableGear(spec.id) && !f.onGround) f = { ...f, gearUp: !f.gearUp };
 });
 addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
 let last = performance.now(), acc = 0, simTime = 0, maxRpm = 0;
@@ -43,6 +49,7 @@ v.clock.onTick.addEventListener(() => {
   const now = performance.now(), dt = Math.min((now - last) / 1000, 0.1);
   last = now;
   rotors.update(spec, f, dt, true);
+  gear.update(spec.id, Boolean(f.gearUp), dt);
   maxRpm = Math.max(maxRpm, rotors.rpm);
   const c = keyboardControls(keys);
   acc += dt;

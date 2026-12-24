@@ -1,9 +1,12 @@
 /** Retractable landing gear: state, timing and node poses.
  *
- * Only aircraft whose GLB has separate gear nodes can retract (today: the
- * stealth fighter). The airliner and Citation GLBs are single merged meshes,
- * the Cessna 172 has fixed gear, the helicopter has skids and the saucer has
- * none, so they report `retractable: false`.
+ * Only aircraft whose GLB has separate gear nodes can retract: the stealth
+ * fighter (authored that way) plus the Citation and SR-71, whose gear islands
+ * are split into named nodes by scripts/rig-gear.mjs. The A320 / 787 / A380
+ * GLBs have no landing-gear geometry, the shuttle stack has none deployed,
+ * the Cessna 172 has fixed gear, the helicopter has skids, the eVTOL has
+ * fixed pads and the saucer has fixed hover legs, so they report
+ * `retractable: false`.
  *
  * Pure math only (no Cesium import) so it is unit-testable in Node; rotors.ts
  * turns the poses into Cesium TranslationRotationScale values. */
@@ -64,11 +67,28 @@ export const GEAR_RIGS: Record<string, Part[]> = {
       orig: [-0.48585546016693115, 0.5569726824760437, 0.4356391131877899, 0.5137552618980408],
     },
   ],
+  // Citation native frame: Y up, nose −X, span ±Z. Nose gear folds forward
+  // (−X); mains fold inboard. Pivots sit at the top of each extracted island.
+  citation: [
+    { node: "gear_main_L", kind: "leg", axis: X, deg: 90, lift: [0, 0.55, 0] },
+    { node: "gear_main_R", kind: "leg", axis: X, deg: -90, lift: [0, 0.55, 0] },
+    { node: "gear_nose", kind: "leg", axis: Z, deg: -90, lift: [0, 0.55, 0] },
+  ],
+  // SR-71 native frame: Y up, nose +Z. Same fold sense as the fighter.
+  sr71: [
+    { node: "gear_main_L", kind: "leg", axis: Z, deg: -90, lift: [0, 0.85, 0] },
+    { node: "gear_main_R", kind: "leg", axis: Z, deg: 90, lift: [0, 0.85, 0] },
+    { node: "gear_nose", kind: "leg", axis: X, deg: -90, lift: [0, 0.7, 0] },
+  ],
 };
 
-export const GEAR_NODES: string[] = Object.values(GEAR_RIGS)
-  .flat()
-  .map((p) => p.node);
+export const GEAR_NODES: string[] = [
+  ...new Set(
+    Object.values(GEAR_RIGS)
+      .flat()
+      .map((p) => p.node),
+  ),
+];
 
 export const hasRetractableGear = (aircraftId: string) => Boolean(GEAR_RIGS[aircraftId]);
 

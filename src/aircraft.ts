@@ -114,7 +114,7 @@ export const AIRCRAFT: Aircraft[] = [
       licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
       sourceUrl: "https://github.com/bilawalsidhu/gods-eye-view",
       modifications:
-        "Optimized webp GLB via gods-eye-view (bilawalsidhu); used with original author credit.",
+        "Optimized webp GLB via gods-eye-view (bilawalsidhu); landing-gear islands split into named retractable nodes (scripts/rig-gear.mjs).",
     },
   },
   {
@@ -402,7 +402,7 @@ export const AIRCRAFT: Aircraft[] = [
       license: "CC0 1.0",
       licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
       sourceUrl: "https://sketchfab.com/3d-models/sr-71a-blackbird-61-7962-duxford-00c24dd3549a4f429dd1a0a2469e9ba4",
-      modifications: "Used as published; Sketchfab download requires login, so the same CC0 GLB was taken from the author's airmuseums.co.uk distribution.",
+      modifications: "Landing-gear islands split into named retractable nodes (scripts/rig-gear.mjs). Sketchfab download requires login, so the same CC0 GLB was taken from the author's airmuseums.co.uk distribution.",
     },
   },
   {

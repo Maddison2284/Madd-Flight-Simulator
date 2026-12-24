@@ -97,7 +97,7 @@ Phone flight mode defaults to a compact speed/altitude/heading/clearance strip, 
 
 ### Landing gear
 
-The Stealth Fighter's landing gear retracts: press **G** or tap **GEAR** to raise or lower it. The main legs fold into the belly and the nose leg folds forward over about 1.6 s, then the doors close; retracted gear trims a little drag. The gear starts down on the ground and up when a flight starts more than about 500 ft above the ground, and it is locked down while on the ground. The instrument strip shows three gear lights (green = down, red = moving, dark = up) and the phone strip shows GEAR DN / UP. Descending below about 500 ft with the gear up sounds a warning and shows **GEAR UP**; on a slow, low approach the gear extends automatically. The other aircraft keep G for cycling gauge size: their models have fixed or non-separable gear.
+The Stealth Fighter, Citation and SR-71 landing gear retract: press **G** or tap **GEAR** to raise or lower it. Legs fold into the belly (the fighter's doors then close) over about 1.6 s; retracted gear trims a little drag. The gear starts down on the ground and up when a flight starts more than about 500 ft above the ground, and it is locked down while on the ground. The instrument strip shows three gear lights (green = down, red = moving, dark = up) and the phone strip shows GEAR DN / UP. Descending below about 500 ft with the gear up sounds a warning and shows **GEAR UP**; on a slow, low approach the gear extends automatically. The other aircraft keep G for cycling gauge size: the Cessna 172 has fixed gear, the helicopter has skids, the eVTOL and saucer have fixed pads/legs, and the airliner and shuttle models have no separable gear geometry.
 
 ### Arcade speed boost
 
