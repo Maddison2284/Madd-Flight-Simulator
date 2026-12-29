@@ -153,6 +153,10 @@ function layoutFlightHud(root: HTMLElement) {
   };
   const fit = Math.min(2, fitPanel(".instruments"), fitPanel(".phone-hud"));
   root.style.setProperty("--gauge-fit", Math.max(0.55, fit).toFixed(3));
+  const stick = vis(main.querySelector(".touch-controls .stick-group"));
+  const power = vis(main.querySelector(".touch-controls .touch-power"));
+  const landscapeGap = stick && power && window.innerWidth > window.innerHeight && window.innerHeight <= 520;
+  root.style.setProperty("--chase-mid", landscapeGap ? `${Math.round((stick.right + power.left) / 2)}px` : "50%");
   const bottom = (sel: string, name: string) => {
     const r = vis(main.querySelector(sel));
     root.style.setProperty(name, r ? `${Math.round(r.bottom)}px` : "0px");

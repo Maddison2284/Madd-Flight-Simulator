@@ -30,7 +30,8 @@ function speedDial(s: Live, maxKt: number) {
 const arc = (s: Live, from: number, to: number, color: string) => ({ from: from * s.perKt, to: to * s.perKt, color });
 /** VSI dial: ±2,000 ft/min (±20 ×100) or ±10 m/s mapped onto the same ±20 face. */
 const vsiValue = (s: Live) => clampN(s.u === "metric" ? s.vsd * 2 : s.vsd / 100, -20, 20);
-const vsiLabel = (s: Live) => (v: number) => (s.u === "metric" ? String(Math.abs(v) / 2) : String(Math.abs(v)));
+/** One set of VSI numbers. The ±max ends sit on top of each other, so only the climb end is labeled. */
+const vsiLabel = (s: Live) => (v: number) => (v < 0 && Math.abs(v) >= 20 ? "" : s.u === "metric" ? String(Math.abs(v) / 2) : String(Math.abs(v)));
 const vsiUnit = (s: Live) => (s.u === "metric" ? "M/S" : "100 FT/MIN");
 
 function deckTitle(aircraft: Pick<Aircraft, "id" | "name">, airbus: boolean) {
@@ -169,8 +170,10 @@ function Dial({ cx, cy, r, value, min, max, a0, a1, major, minor, labels, unit, 
     const [x2, y2] = pt(ang(v), r - 1);
     ticks.push(<line key={`t${v}`} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#f2f2f2" strokeWidth={isMajor ? 2.2 : 1.1} />);
     if (!simple && isMajor && labels) {
+      const text = labels(v);
+      if (!text) continue;
       const [lx, ly] = pt(ang(v), r - 24);
-      ticks.push(<text key={`l${v}`} x={lx} y={ly + 4} textAnchor="middle" className="ck-num">{labels(v)}</text>);
+      ticks.push(<text key={`l${v}`} x={lx} y={ly + 4} textAnchor="middle" className="ck-num">{text}</text>);
     }
   }
   const arcPath = (from: number, to: number, rr: number) => {
@@ -226,9 +229,9 @@ function HeadingCard({ cx, cy, r, hdg, simple }: { cx: number; cy: number; r: nu
   for (let d = 0; d < 360; d += step) {
     const major = d % 30 === 0;
     marks.push(<line key={d} transform={`rotate(${d} ${cx} ${cy})`} x1={cx} y1={cy - r} x2={cx} y2={cy - r + (major ? 9 : 5)} stroke="#fff" strokeWidth={major ? 2 : 1} />);
-    if (!simple && major) {
-      const t = d === 0 ? "N" : d === 90 ? "E" : d === 180 ? "S" : d === 270 ? "W" : String(d / 10);
-      marks.push(<text key={`t${d}`} transform={`rotate(${d} ${cx} ${cy})`} x={cx} y={cy - r + 22} textAnchor="middle" className="ck-num">{t}</text>);
+    if (!simple && d % 90 === 0) {
+      const t = d === 0 ? "N" : d === 90 ? "E" : d === 180 ? "S" : "W";
+      marks.push(<text key={`t${d}`} transform={`rotate(${d} ${cx} ${cy})`} x={cx} y={cy - r + 24} textAnchor="middle" className="ck-num">{t}</text>);
     }
   }
   return (
@@ -311,8 +314,15 @@ function Nd({ x, y, w, h, s, title, gauge }: { x: number; y: number; w: number; 
   for (let d = 0; d < 360; d += 30) {
     const rel = norm(d - s.hdg + 180) - 180;
     if (Math.abs(rel) > 70) continue;
-    ticks.push(<line key={d} transform={`rotate(${rel} ${cx} ${cy})`} x1={cx} x2={cx} y1={cy - r} y2={cy - r + 10} stroke="#fff" strokeWidth="2" />);
-    ticks.push(<text key={`t${d}`} transform={`rotate(${rel} ${cx} ${cy})`} x={cx} y={cy - r + 22} textAnchor="middle" className="ck-num">{d === 0 ? "N" : d / 10}</text>);
+    const major = d % 90 === 0;
+    ticks.push(<line key={d} transform={`rotate(${rel} ${cx} ${cy})`} x1={cx} x2={cx} y1={cy - r} y2={cy - r + (major ? 8 : 5)} stroke="#fff" strokeWidth={major ? 2 : 1.2} />);
+    if (!major) continue;
+    const a = (rel * Math.PI) / 180;
+    const lr = Math.max(16, r - 18);
+    const lx = cx + Math.sin(a) * lr;
+    const ly = cy - Math.cos(a) * lr;
+    const t = d === 0 ? "N" : d === 90 ? "E" : d === 180 ? "S" : "W";
+    ticks.push(<text key={`t${d}`} x={lx} y={ly + 4} textAnchor="middle" className="ck-num">{t}</text>);
   }
   return (
     <g data-gauge={gauge} data-display="nd">
@@ -416,7 +426,7 @@ function SixPack({ s, compact, phone, short, touch }: { s: Live; compact: boolea
       <g>
         {panelBg(980, 230)}
         <AnalogRow s={s} xs={[110, 300, 490, 680, 870]} y={72} r={46} simple={false} maxKt={200} />
-        {!touch && <ThrottleBar s={s} x={340} y={184} w={300} />}
+        {!touch && <ThrottleBar s={s} x={340} y={168} w={300} />}
       </g>
     );
   }
@@ -429,7 +439,7 @@ function SixPack({ s, compact, phone, short, touch }: { s: Live; compact: boolea
         <Dial cx={xs[0]} cy={y} r={48} value={600 + s.thr * 2100} min={0} max={3500} a0={-135} a1={135} major={500} labels={(v) => (v % 1000 === 0 ? String(v / 100) : "")} />
       </Bezel>
       <AnalogRow s={s} xs={xs.slice(1)} y={y} r={r} simple={false} maxKt={200} />
-      <ThrottleBar s={s} x={470} y={204} w={340} />
+      <ThrottleBar s={s} x={470} y={176} w={340} />
     </g>
   );
 }
@@ -613,7 +623,7 @@ function FighterPanel({ s, compact, phone, short }: { s: Live; compact: boolean;
   }
   return (
     <g>
-      {panelBg(1280, 248)}
+      {panelBg(1150, 248)}
       <Pfd x={14} y={12} w={400} h={224} s={s} id="ck-mfd1" />
       <g data-gauge="ufc">
         <rect className="gauge-hit" x="426" y="12" width="300" height="224" fill="none" />
@@ -641,7 +651,7 @@ export function Cockpit({ flight, aircraft, units = DEFAULT_UNITS }: { flight: F
   const compactH = kind === "hud" ? 200 : kind === "glass" || kind === "airbus" ? 214 : 230;
   const compactW = kind === "glass" || kind === "airbus" ? 680 : 980;
   const shortW = kind === "glass" || kind === "airbus" ? 456 : 640;
-  const viewBox = phone ? `0 0 420 ${phoneH}` : short ? `0 0 ${shortW} ${shortH}` : compact ? `0 0 ${compactW} ${compactH}` : "0 0 1280 248";
+  const viewBox = phone ? `0 0 420 ${phoneH}` : short ? `0 0 ${shortW} ${shortH}` : compact ? `0 0 ${compactW} ${compactH}` : kind === "hud" ? "0 0 1150 248" : "0 0 1280 248";
   return (
     <div className="cockpit-art" data-cockpit={kind} data-compact={compact || phone || short ? "1" : "0"} data-phone={phone ? "1" : "0"} data-short={short ? "1" : "0"} aria-label={`${aircraft.name} cockpit`}>
       <FrameSvg kind={kind} />

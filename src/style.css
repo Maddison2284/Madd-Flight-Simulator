@@ -3910,6 +3910,12 @@ html.in-flight main[data-camera="cockpit"] .gauge-size-panel {
     min-height: 40px;
     padding: 6px 7px;
     font-size: 11px;
+    line-height: 1;
+  }
+  html.in-flight main[data-touch="true"] .flight-actions button:has(.cam-compact) {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
   html.in-flight main[data-touch="true"] .phone-actions .phone-secondary,
   html.in-flight main[data-touch="true"] .flight-actions select {
@@ -4024,7 +4030,9 @@ html.in-flight main[data-camera="cockpit"] .gauge-size-panel {
     display: none;
   }
   html.in-flight main[data-touch="true"] .cam-compact {
-    display: inline;
+    display: inline-flex;
+    align-items: center;
+    line-height: 1;
   }
 }
 @media (min-width: 601px) and (max-width: 1100px) {
@@ -4227,4 +4235,40 @@ html.in-flight main[data-camera="cockpit"] .cockpit-nav {
   html.in-flight main[data-touch="false"] .instruments .gauge-size-panel {
     display: flex;
   }
+}
+/* Chase strip stays centered. Narrow rules that pin it to the left edge lose to this. */
+html.in-flight main:not([data-camera="cockpit"]) .instruments,
+html.in-flight main:not([data-camera="cockpit"]) .phone-hud {
+  left: 50%;
+  right: auto;
+  margin-left: 0;
+  margin-right: 0;
+}
+html.in-flight main:not([data-camera="cockpit"]) .instruments {
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  transform: translateX(-50%) scale(min(var(--gauge-scale, 1), var(--gauge-fit, 1)));
+  transform-origin: bottom center;
+  justify-content: center;
+}
+@media (max-width: 700px) {
+  html.in-flight main:not([data-camera="cockpit"]) .instruments {
+    left: 50%;
+    right: auto;
+    width: max-content;
+    max-width: calc(100vw - 16px);
+    transform: translateX(-50%) scale(min(var(--gauge-scale, 1), var(--gauge-fit, 1)));
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  html.in-flight main[data-touch="true"]:not([data-camera="cockpit"]) .phone-hud {
+    left: var(--chase-mid, 50%);
+    right: auto;
+    transform: translateX(-50%) scale(min(var(--gauge-scale, 1), var(--gauge-fit, 1)));
+    transform-origin: bottom center;
+  }
+}
+.cockpit-art[data-phone="1"] .ck-num,
+.cockpit-art[data-short="1"] .ck-num {
+  font-size: 11px;
 }
