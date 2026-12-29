@@ -218,6 +218,9 @@ async function measure(page) {
       if (ox > 2 && oy > 2) issues.push(`INSTRUMENTS overlap Cesium ion logo (${Math.round(ox)}x${Math.round(oy)})`);
     }
     const sizePanel = document.querySelector(".gauge-size-panel");
+    if (cam !== "cockpit" && document.querySelector("main")?.dataset.touch !== "true" && W <= 420) {
+      if (!sizePanel || !vis(sizePanel)) issues.push("SIZE control missing on narrow desktop");
+    }
     if (sizePanel && vis(sizePanel) && cam !== "cockpit") {
       const pr = sizePanel.getBoundingClientRect();
       const host = document.querySelector(".instruments")?.getBoundingClientRect();

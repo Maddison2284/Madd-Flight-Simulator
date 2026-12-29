@@ -3928,6 +3928,16 @@ html.in-flight main[data-camera="cockpit"] .gauge-size-panel {
   }
   html.in-flight main[data-touch="true"] .flight-menu button {
     min-height: 40px;
+    border: 1px solid #ffffff25;
+    border-radius: 6px;
+    padding: 8px 10px;
+    background: #13242ddb;
+    color: #eaf2f4;
+    text-align: left;
+  }
+  html.in-flight main[data-touch="true"] .flight-menu .gauge-size {
+    justify-content: center;
+    min-height: 40px;
   }
   html.in-flight main[data-touch="true"] .phone-hud {
     left: 50%;
@@ -4087,10 +4097,17 @@ html.in-flight main[data-camera="cockpit"] .cockpit-nav {
     width: 34px;
     height: 34px;
   }
-  html.in-flight main[data-touch="false"] .instruments .gauge-size-panel,
   html.in-flight main[data-touch="false"] .instruments .inst-agl,
   html.in-flight main[data-touch="false"] .gear-ind span {
     display: none;
+  }
+  html.in-flight main[data-touch="false"] .instruments .gauge-size-panel {
+    display: flex;
+  }
+  html.in-flight main[data-touch="false"] .instruments .gauge-size-panel button {
+    min-width: 26px;
+    min-height: 26px;
+    padding: 2px 4px;
   }
   html.in-flight main[data-touch="false"] .instruments .instrument {
     flex: 0 0 auto;
@@ -4160,5 +4177,10 @@ html.in-flight main[data-camera="cockpit"] .cockpit-nav {
   html.in-flight main[data-touch="true"] .cockpit-art[data-phone="1"] .ck-panel,
   .cockpit-art[data-phone="1"] .ck-panel {
     height: 142px;
+  }
+}
+@media (max-height: 420px) {
+  html.in-flight main[data-touch="false"] .instruments .gauge-size-panel {
+    display: flex;
   }
 }
