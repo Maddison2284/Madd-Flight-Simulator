@@ -4048,7 +4048,7 @@ html.in-flight main[data-camera="cockpit"] .gauge-size-panel {
 /* Review fixes: open windshield, docked panels, reachable destination, compact chrome. */
 .plan-short { display: none; }
 .windshield { display: none !important; }
-.cockpit-nav {
+html.in-flight main[data-camera="cockpit"] .cockpit-nav {
   top: auto;
   bottom: calc(100dvh - var(--ck-panel-top, 72vh) + 6px);
 }
@@ -4144,7 +4144,7 @@ html.in-flight main[data-camera="cockpit"] .gauge-size-panel {
     right: auto;
     width: min(56vw, 520px);
     height: 132px;
-    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(22px + env(safe-area-inset-bottom, 0px));
     transform: translateX(-50%);
   }
 }
