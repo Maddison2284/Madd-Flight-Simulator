@@ -57,6 +57,19 @@ export const ROTOR_PARTS: Record<string, Part[]> = {
   a320: FANS(Y, 0.9, 1),
   citation: FANS(X, 0.9, 1),
   saucer: [{ node: "mf_saucer_ring", axis: Y, rps: 0.6, dir: 1, solid: true }],
+  // Eight boom props, spin axis along the fuselage (glTF X after the node
+  // transform). 3-blade props at 8 rps advance 48°/frame at 60 fps. Adjacent
+  // props — same boom front/rear, and neighbours along each row — counter-rotate.
+  evtol: [
+    { node: "mf_rotor_1", axis: X, rps: 8, dir: 1 },
+    { node: "mf_rotor_2", axis: X, rps: 8, dir: -1 },
+    { node: "mf_rotor_3", axis: X, rps: 8, dir: 1 },
+    { node: "mf_rotor_4", axis: X, rps: 8, dir: -1 },
+    { node: "mf_rotor_5", axis: X, rps: 8, dir: -1 },
+    { node: "mf_rotor_6", axis: X, rps: 8, dir: 1 },
+    { node: "mf_rotor_7", axis: X, rps: 8, dir: -1 },
+    { node: "mf_rotor_8", axis: X, rps: 8, dir: 1 },
+  ],
 };
 
 /** Engine / rotor RPM as a fraction of maximum.

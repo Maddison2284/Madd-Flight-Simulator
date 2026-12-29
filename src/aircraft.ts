@@ -285,7 +285,8 @@ export const AIRCRAFT: Aircraft[] = [
       license: "CC BY 4.0",
       licenseUrl: "https://creativecommons.org/licenses/by/4.0/",
       sourceUrl: "https://github.com/amvlab/aircraft-models",
-      modifications: "Uniform scale to a ~12 m air-taxi size; unsupported material extensions stripped for Cesium; no livery changes.",
+      modifications:
+        "Uniform scale to a ~12 m air-taxi size; unsupported material extensions stripped for Cesium; eight boom propeller blade islands split onto spinning nodes with motion-blur discs (scripts/rig-rotors.mjs); no livery changes.",
     },
   },
   {

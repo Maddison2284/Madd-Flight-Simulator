@@ -34,7 +34,7 @@ All assets below are commercial-OK (CC0 or CC BY 4.0). No NC/ND, no ripped game 
 - Author: amvlab
 - Source: https://github.com/amvlab/aircraft-models (models/EVTOL_nologo.glb)
 - License: CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/)
-- Modifications: uniform scale to a ~12 m air-taxi size; unsupported material extensions stripped for Cesium; no livery changes
+- Modifications: uniform scale to a ~12 m air-taxi size; unsupported material extensions stripped for Cesium; eight boom propeller blade islands split onto named spinning nodes with motion-blur discs (scripts/rig-rotors.mjs); no livery changes
 
 ### Boeing 787, logo-free (`public/models/b787.glb`)
 - Author: amvlab
