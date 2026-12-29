@@ -157,6 +157,8 @@ function layoutFlightHud(root: HTMLElement) {
     const r = vis(main.querySelector(sel));
     root.style.setProperty(name, r ? `${Math.round(r.bottom)}px` : "0px");
   };
+  const panel = vis(main.querySelector(".ck-panel"));
+  root.style.setProperty("--ck-panel-top", panel ? `${Math.round(panel.top)}px` : "72vh");
   // Sequential: each var moves the next row, so read after writing.
   bottom(".flight-actions", "--fa-b");
   bottom(".phone-actions", "--pa-b");
@@ -355,6 +357,7 @@ function App() {
     [],
   );
   const [credits, setCredits] = useState(false);
+  const [flightMenu, setFlightMenu] = useState(false);
   const [flightHint, setFlightHint] = useState(false);
   const [unlockToast, setUnlockToast] = useState("");
   const [unlockBusy, setUnlockBusy] = useState("");
@@ -1816,7 +1819,7 @@ function App() {
     const footer = document.querySelector("main > footer");
     if (header) ro.observe(header);
     if (footer) ro.observe(footer);
-    for (const sel of [".top-right", "header .brand", ".flight-actions", ".phone-actions", ".phone-hud", ".touch-controls", ".instruments"]) {
+    for (const sel of [".top-right", "header .brand", ".flight-actions", ".phone-actions", ".phone-hud", ".touch-controls", ".instruments", ".ck-panel"]) {
       const el = document.querySelector(sel);
       if (el) ro.observe(el);
     }
@@ -1871,8 +1874,15 @@ function App() {
   }, []);
   useEffect(() => {
     if (!flightHint) return;
-    const timer = window.setTimeout(() => setFlightHint(false), 7000);
-    return () => window.clearTimeout(timer);
+    const timer = window.setTimeout(() => setFlightHint(false), 4000);
+    const hide = () => setFlightHint(false);
+    window.addEventListener("pointerdown", hide, { once: true });
+    window.addEventListener("keydown", hide, { once: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointerdown", hide);
+      window.removeEventListener("keydown", hide);
+    };
   }, [flightHint]);
   const returnMap = () => {
     active.current = false;
@@ -1957,7 +1967,8 @@ function App() {
           <span className="live-dot" /> <span>{status}</span>
           {isSignedIn && entitlement.state && !entitlement.state.entitled && (
             <span className="trial-chip" data-trial={formatTrialClock(entitlement.state.trialRemainingMs)}>
-              Trial {formatTrialClock(trialMs ?? entitlement.state.trialRemainingMs)}
+              <span className="plan-full">Trial {formatTrialClock(trialMs ?? entitlement.state.trialRemainingMs)}</span>
+              <span className="plan-short">Trial</span>
             </span>
           )}
           {isSignedIn ? (
@@ -1978,7 +1989,8 @@ function App() {
                     setBillingOpen(true);
                   }}
                 >
-                  {subscriptionSummary(entitlement.state)}
+                  <span className="plan-full">{subscriptionSummary(entitlement.state)}</span>
+                  <span className="plan-short">{entitlement.state.lifetime ? "Life" : entitlement.state.cancelAtPeriodEnd ? "Until" : "Pro"}</span>
                 </button>
               )}
               <UserButton>
@@ -2465,7 +2477,9 @@ function App() {
                 setCam(camera.current);
               }}
             >
-              {`◉ ${cameraLabels[cam]}`} <kbd>C</kbd>
+              <span className="cam-full">{`◉ ${cameraLabels[cam]}`}</span>
+              <span className="cam-compact">{cameraLabels[cam]}</span>{" "}
+              <kbd>C</kbd>
             </button>
             <select
               aria-label="Camera view"
@@ -2596,7 +2610,6 @@ function App() {
             </button>
           )}
           </div>
-          </div>
           <div className="phone-actions">
             <button
               aria-label={aircraft.engine === "saucer" ? "Warp" : "Speed boost"}
@@ -2628,18 +2641,29 @@ function App() {
               AP
             </button>
             <button
+              type="button"
+              className="phone-menu-btn"
+              aria-expanded={flightMenu}
+              aria-label="Flight menu"
+              onClick={() => setFlightMenu(!flightMenu)}
+            >
+              Menu
+            </button>
+            <button
+              className="phone-secondary"
               aria-pressed={muted}
               onClick={toggleMute}
             >
               {soundLabel}
             </button>
             <button
+              className="phone-secondary"
               aria-expanded={gaugesExpanded}
               onClick={() => setGaugesExpanded(!gaugesExpanded)}
             >
               Gauges
             </button>
-            <div className="gauge-size" role="group" aria-label="Instrument size">
+            <div className="gauge-size phone-secondary" role="group" aria-label="Instrument size">
               <button
                 type="button"
                 aria-label="Smaller gauges"
@@ -2658,6 +2682,25 @@ function App() {
                 ]
               </button>
             </div>
+          </div>
+          {flightMenu && (
+            <div className="flight-menu" role="dialog" aria-label="Flight menu">
+              <button type="button" aria-pressed={muted} onClick={toggleMute}>{soundLabel}</button>
+              <button type="button" aria-expanded={gaugesExpanded} onClick={() => setGaugesExpanded(!gaugesExpanded)}>Gauges</button>
+              <div className="gauge-size" role="group" aria-label="Instrument size">
+                <button type="button" aria-label="Smaller gauges" disabled={gaugeSize === "sm"} onClick={() => persistGaugeSize(stepGaugeSize(gaugeSize, -1))}>[</button>
+                <span aria-live="polite">{gaugeSize.toUpperCase()}</span>
+                <button type="button" aria-label="Larger gauges" disabled={gaugeSize === "xl"} onClick={() => persistGaugeSize(stepGaugeSize(gaugeSize, 1))}>]</button>
+              </div>
+              <button type="button" onClick={() => { setCredits(true); setFlightMenu(false); }}>Credits</button>
+              <button type="button" onClick={() => { setHelp(true); setFlightMenu(false); }}>Controls</button>
+              {isSignedIn ? (
+                <UserButton />
+              ) : (
+                <button type="button" onClick={() => { openAuth("signIn"); setAuthOpen(true); setFlightMenu(false); }}>Sign in</button>
+              )}
+            </div>
+          )}
           </div>
           <div className="phone-hud" aria-label="Compact flight instruments">
             <span>
@@ -2707,6 +2750,14 @@ function App() {
           <div className="reticle">
             ┈┈ <span>⌖</span> ┈┈
           </div>
+          {cam === "cockpit" && destination && nav && (
+            <div className="cockpit-nav" role="status" aria-label="Destination">
+              <span>{destination.iata || destination.name}</span>
+              <span>BRG {String(Math.round(nav.bearing) % 360).padStart(3, "0")}°</span>
+              <span>{formatDistanceUnits(nav.distanceMeters, units)}</span>
+              <span>{nav.holding ? "HOLD" : `ETA ${formatEta(nav.etaSec)}`}</span>
+            </div>
+          )}
           {cam === "cockpit" && <Cockpit flight={f} aircraft={aircraft} units={units} />}
           {touchVisible && (
             <TouchControls

@@ -3667,6 +3667,28 @@ html.in-flight .cesium-viewer-bottom {
 .instrument .lbl-short {
   display: none;
 }
+@media (max-width: 700px) {
+  html.in-flight main[data-touch="false"] .instruments .instrument > span,
+  html.in-flight main[data-touch="false"] .gear-ind span {
+    display: none;
+  }
+  html.in-flight main[data-touch="false"] .gauge-size-panel button {
+    min-width: 26px;
+    min-height: 26px;
+    padding: 2px 4px;
+  }
+  html.in-flight main[data-touch="false"] .gear-ind {
+    min-width: 34px;
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 700px) and (max-height: 500px) and (orientation: landscape) {
+  html.in-flight main[data-touch="false"]:not([data-camera="cockpit"]) .heading-strip,
+  html.in-flight main[data-touch="false"]:not([data-camera="cockpit"]) .heading-strip[data-nav="on"] {
+    top: auto;
+    bottom: calc(118px + env(safe-area-inset-bottom, 0px));
+  }
+}
 @media (max-width: 420px) {
   html.in-flight .instruments {
     gap: 4px;
@@ -3707,6 +3729,9 @@ html.in-flight main[data-camera="cockpit"][data-touch="false"] .cockpit-art {
   html.in-flight main[data-camera="cockpit"][data-touch="false"] .cockpit-art {
     bottom: calc(28px + env(safe-area-inset-bottom, 0px));
   }
+  html.in-flight .cockpit-nav {
+    bottom: calc(188px + env(safe-area-inset-bottom, 0px));
+  }
 }
 @media (max-width: 700px) {
   html.in-flight main[data-camera="cockpit"][data-touch="false"] .cockpit-art {
@@ -3730,6 +3755,19 @@ html.in-flight main[data-camera="cockpit"][data-touch="false"] .cockpit-art {
   }
 }
 /* Narrow desktop: keep the logo, chips and credits from colliding. */
+@media (max-width: 520px) {
+  html.in-flight main[data-touch="false"] .brand-logo {
+    max-width: 42px;
+    height: 16px;
+  }
+  html.in-flight main[data-touch="false"] .plan-chip,
+  html.in-flight main[data-touch="false"] .trial-chip {
+    max-width: 96px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
 @media (max-width: 480px) {
   html.in-flight main[data-touch="false"] header {
     gap: 6px;
@@ -3758,5 +3796,369 @@ html.in-flight main[data-camera="cockpit"][data-touch="false"] .cockpit-art {
   }
   html.in-flight main[data-touch="false"] .instruments {
     bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Gauge overlays: undistorted displays, readable values, smaller chrome. */
+.cockpit-art .ck-readout {
+  fill: #f7fbfc;
+  font: 700 14px ui-monospace, monospace;
+}
+.cockpit-art[data-phone="1"] .ck-cap,
+.cockpit-art[data-short="1"] .ck-cap {
+  font-size: 10px;
+  letter-spacing: 0.4px;
+}
+.cockpit-art[data-phone="1"] .ck-readout,
+.cockpit-art[data-short="1"] .ck-readout {
+  font-size: 12px;
+}
+.windshield {
+  height: 100%;
+}
+.ck-panel {
+  left: 50%;
+  right: auto;
+  width: min(94vw, 980px);
+  height: min(28vh, 210px);
+  transform: translateX(-50%);
+  bottom: 0;
+}
+.cockpit-art[data-compact="1"]:not([data-phone="1"]):not([data-short="1"]) .ck-panel {
+  width: min(96vw, 760px);
+  height: min(26vh, 200px);
+}
+.cockpit-art[data-compact="1"]:not([data-phone="1"]):not([data-short="1"])[data-cockpit="glass"] .ck-panel,
+.cockpit-art[data-compact="1"]:not([data-phone="1"]):not([data-short="1"])[data-cockpit="airbus"] .ck-panel {
+  width: min(94vw, 680px);
+  height: min(24vh, 214px);
+}
+.cockpit-art[data-phone="1"] .ck-panel {
+  width: min(calc(100vw - 8px), 420px);
+  height: 150px;
+}
+.cockpit-art[data-short="1"] .ck-panel {
+  width: min(78vw, 620px);
+  height: 148px;
+}
+.cockpit-art .ck-hud {
+  clip-path: inset(0 0 36% 0);
+}
+.cockpit-nav {
+  position: absolute;
+  z-index: 5;
+  top: auto;
+  bottom: calc(252px + env(safe-area-inset-bottom, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: #0b1822d9;
+  color: #d7f8e6;
+  font: 11px ui-monospace, monospace;
+  pointer-events: none;
+  white-space: nowrap;
+}
+html.in-flight main[data-camera="cockpit"] .heading-strip {
+  display: none !important;
+}
+html.in-flight main[data-touch="false"] .instruments .gauge-size-panel,
+html.in-flight main[data-touch="true"] .instruments .gauge-size-panel {
+  display: flex;
+}
+html.in-flight main[data-camera="cockpit"] .gauge-size-panel {
+  display: none !important;
+}
+.flight-menu {
+  display: none;
+}
+@media (max-width: 600px), (max-height: 500px) and (max-width: 1100px) {
+  html.in-flight main[data-touch="true"] .hud-top {
+    display: flex;
+    position: absolute;
+    top: calc(6px + env(safe-area-inset-top, 0px));
+    left: max(6px, env(safe-area-inset-left, 0px));
+    right: max(6px, env(safe-area-inset-right, 0px));
+    gap: 4px;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+    z-index: 6;
+    pointer-events: none;
+  }
+  html.in-flight main[data-touch="true"] .flight-actions,
+  html.in-flight main[data-touch="true"] .phone-actions {
+    position: static;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 4px;
+    max-width: none;
+    right: auto;
+    left: auto;
+    top: auto;
+    height: auto;
+    pointer-events: auto;
+  }
+  html.in-flight main[data-touch="true"] .flight-actions button,
+  html.in-flight main[data-touch="true"] .phone-actions > button {
+    min-width: 40px;
+    min-height: 40px;
+    padding: 6px 7px;
+    font-size: 11px;
+  }
+  html.in-flight main[data-touch="true"] .phone-actions .phone-secondary,
+  html.in-flight main[data-touch="true"] .flight-actions select {
+    display: none;
+  }
+  html.in-flight main[data-touch="true"] .flight-menu {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    position: absolute;
+    top: calc(50px + env(safe-area-inset-top, 0px));
+    right: max(6px, env(safe-area-inset-right, 0px));
+    z-index: 8;
+    width: min(220px, calc(100vw - 16px));
+    padding: 8px;
+    border-radius: 8px;
+    background: #0b1822f2;
+    border: 1px solid #ffffff30;
+    pointer-events: auto;
+  }
+  html.in-flight main[data-touch="true"] .flight-menu button {
+    min-height: 40px;
+  }
+  html.in-flight main[data-touch="true"] .phone-hud {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%) scale(min(var(--gauge-scale, 1), var(--gauge-fit, 1)));
+    transform-origin: bottom center;
+  }
+  html.in-flight main[data-touch="true"] .touch-stick {
+    width: 92px;
+    height: 92px;
+  }
+  html.in-flight main[data-touch="true"] .stick-knob {
+    width: 40px;
+    height: 40px;
+  }
+  html.in-flight main[data-touch="true"] .touch-power {
+    width: 128px;
+    padding: 6px;
+  }
+  html.in-flight main[data-touch="true"] .touch-power input {
+    height: 40px;
+  }
+  html.in-flight main[data-touch="true"] .rudder-buttons button {
+    min-height: 40px;
+    font-size: 16px;
+  }
+  html.in-flight main[data-touch="true"] .cockpit-nav {
+    top: auto;
+    bottom: calc(var(--touch-clear, 140px) + 158px);
+    font-size: 10px;
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  html.in-flight main[data-touch="true"] .phone-actions {
+    top: auto;
+  }
+  html.in-flight main[data-touch="true"] .phone-hud {
+    top: auto;
+    bottom: calc(var(--touch-clear, 120px) + 6px);
+  }
+}
+@media (min-width: 601px) and (max-width: 1100px) {
+  html.in-flight .flight-actions select {
+    display: none;
+  }
+  html.in-flight .hud-right {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 42vw;
+  }
+  html.in-flight main[data-touch="true"] .touch-stick {
+    width: 104px;
+    height: 104px;
+  }
+  html.in-flight main[data-touch="true"] .touch-power {
+    width: 148px;
+    padding: 8px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) and (min-width: 780px) {
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .ck-panel {
+    left: 50%;
+    width: min(52vw, 620px);
+    transform: translateX(-50%);
+    height: 148px;
+  }
+}
+.cam-compact { display: none; }
+@media (max-width: 600px), (max-height: 500px) and (max-width: 1100px) {
+  html.in-flight main[data-touch="true"] .flight-actions button:nth-of-type(3) {
+    display: inline-flex;
+  }
+  html.in-flight main[data-touch="true"] .cam-full,
+  html.in-flight main[data-touch="true"] .flight-actions kbd {
+    display: none;
+  }
+  html.in-flight main[data-touch="true"] .cam-compact {
+    display: inline;
+  }
+}
+@media (min-width: 601px) and (max-width: 1100px) {
+  html.in-flight main .flight-actions {
+    position: static !important;
+    top: auto !important;
+    left: auto !important;
+    flex-wrap: wrap !important;
+    max-width: 46vw;
+  }
+  html.in-flight .flight-actions .planner-full,
+  html.in-flight .flight-actions .cam-full,
+  html.in-flight .flight-actions kbd {
+    display: none;
+  }
+  html.in-flight .flight-actions .planner-compact,
+  html.in-flight .flight-actions .cam-compact {
+    display: inline;
+  }
+  html.in-flight .heading-strip,
+  html.in-flight .heading-strip[data-nav="on"] {
+    max-width: 220px;
+    font-size: 18px;
+    padding: 2px 8px;
+  }
+  html.in-flight main[data-touch="true"] .instruments {
+    bottom: calc(204px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .ck-panel,
+  html.in-flight main[data-camera="cockpit"] .ck-panel {
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+}
+
+/* Review fixes: open windshield, docked panels, reachable destination, compact chrome. */
+.plan-short { display: none; }
+.windshield { display: none !important; }
+.cockpit-nav {
+  top: auto;
+  bottom: calc(100dvh - var(--ck-panel-top, 72vh) + 6px);
+}
+.cockpit-art .ck-hud {
+  clip-path: inset(0 0 max(28%, calc(100dvh - var(--ck-panel-top, 72vh))) 0);
+}
+@media (max-width: 520px) {
+  html.in-flight .plan-full { display: none; }
+  html.in-flight .plan-short { display: inline; }
+  html.in-flight main[data-touch="false"] .brand-logo {
+    max-width: 36px;
+    height: 18px;
+  }
+  html.in-flight main[data-touch="false"] .plan-chip,
+  html.in-flight main[data-touch="false"] .trial-chip {
+    max-width: none;
+    overflow: visible;
+  }
+}
+@media (max-width: 420px) {
+  html.in-flight main[data-touch="false"] .instruments {
+    gap: 4px;
+    padding: 3px 5px;
+  }
+  html.in-flight main[data-touch="false"] .instruments .instrument strong {
+    font-size: 14px;
+  }
+  html.in-flight main[data-touch="false"] .instruments .instrument small {
+    display: block;
+    font-size: 8px;
+  }
+  html.in-flight main[data-touch="false"] .instruments .instrument > span {
+    display: none;
+  }
+  html.in-flight main[data-touch="false"] .instruments .attitude {
+    width: 34px;
+    height: 34px;
+  }
+  html.in-flight main[data-touch="false"] .instruments .gauge-size-panel,
+  html.in-flight main[data-touch="false"] .instruments .inst-agl,
+  html.in-flight main[data-touch="false"] .gear-ind span {
+    display: none;
+  }
+  html.in-flight main[data-touch="false"] .instruments .instrument {
+    flex: 0 0 auto;
+    flex-shrink: 0;
+    min-width: max-content;
+  }
+}
+@media (min-width: 601px) and (max-width: 1100px) {
+  html.in-flight main .flight-actions {
+    flex-wrap: nowrap !important;
+    max-width: none;
+    gap: 4px;
+  }
+  html.in-flight .flight-actions button,
+  html.in-flight .flight-actions select {
+    min-height: 36px;
+    padding: 5px 8px;
+    font-size: 12px;
+    white-space: nowrap;
+  }
+  html.in-flight .heading-strip,
+  html.in-flight .heading-strip[data-nav="on"] {
+    max-width: 168px;
+  }
+  html.in-flight .flight-actions .mute-toggle kbd,
+  html.in-flight .flight-actions .ap-toggle kbd {
+    display: none;
+  }
+  html.in-flight .hud-right {
+    flex-wrap: nowrap;
+    max-width: none;
+  }
+  html.in-flight main[data-touch="true"] .touch-stick {
+    width: 96px;
+    height: 96px;
+  }
+  html.in-flight main[data-touch="true"] .touch-power {
+    width: 132px;
+    padding: 6px;
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .cockpit-art {
+    top: 0;
+    bottom: 0;
+    height: auto;
+  }
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .ck-panel,
+  html.in-flight main[data-camera="cockpit"] .ck-panel {
+    left: 50%;
+    right: auto;
+    width: min(56vw, 520px);
+    height: 132px;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    transform: translateX(-50%);
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 779px) {
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .ck-panel,
+  html.in-flight main[data-camera="cockpit"] .ck-panel {
+    width: min(46vw, 300px);
+    height: 124px;
+    bottom: calc(30px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  html.in-flight main[data-touch="true"] .cockpit-art[data-phone="1"] .ck-panel,
+  .cockpit-art[data-phone="1"] .ck-panel {
+    height: 142px;
   }
 }
