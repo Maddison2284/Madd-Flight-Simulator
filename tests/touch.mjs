@@ -184,8 +184,11 @@ try {
       );
       const hud = await page.locator(".phone-hud").boundingBox();
       assert.ok(hud.height < 50);
+      const menu = page.getByRole("button", { name: "Flight menu" });
+      if (await menu.isVisible()) await menu.tap();
       await page.getByRole("button", { name: "Gauges", exact: true }).tap();
       await page.locator(".instruments").waitFor({ state: "visible" });
+      if (await menu.isVisible()) await menu.tap();
       await page.getByRole("button", { name: "Gauges", exact: true }).tap();
       await page.locator(".instruments").waitFor({ state: "hidden" });
       if (viewport.width < viewport.height) {

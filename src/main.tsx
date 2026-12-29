@@ -145,10 +145,24 @@ function layoutFlightHud(root: HTMLElement) {
   } else if (main.dataset.actionsInline !== "0") main.dataset.actionsInline = "0";
   const tc = vis(main.querySelector(".touch-controls"));
   root.style.setProperty("--touch-clear", tc ? `${Math.round(window.innerHeight - tc.top + 8)}px` : "0px");
+  const fitPanel = (sel: string) => {
+    const el = main.querySelector(sel) as HTMLElement | null;
+    if (!el || !vis(el)) return 2;
+    const natural = el.offsetWidth || 1;
+    return (window.innerWidth - 16) / natural;
+  };
+  const fit = Math.min(2, fitPanel(".instruments"), fitPanel(".phone-hud"));
+  root.style.setProperty("--gauge-fit", Math.max(0.55, fit).toFixed(3));
+  const stick = vis(main.querySelector(".touch-controls .stick-group"));
+  const power = vis(main.querySelector(".touch-controls .touch-power"));
+  const landscapeGap = stick && power && window.innerWidth > window.innerHeight && window.innerHeight <= 520;
+  root.style.setProperty("--chase-mid", landscapeGap ? `${Math.round((stick.right + power.left) / 2)}px` : "50%");
   const bottom = (sel: string, name: string) => {
     const r = vis(main.querySelector(sel));
     root.style.setProperty(name, r ? `${Math.round(r.bottom)}px` : "0px");
   };
+  const panel = vis(main.querySelector(".ck-panel"));
+  root.style.setProperty("--ck-panel-top", panel ? `${Math.round(panel.top)}px` : "72vh");
   // Sequential: each var moves the next row, so read after writing.
   bottom(".flight-actions", "--fa-b");
   bottom(".phone-actions", "--pa-b");
@@ -347,6 +361,7 @@ function App() {
     [],
   );
   const [credits, setCredits] = useState(false);
+  const [flightMenu, setFlightMenu] = useState(false);
   const [flightHint, setFlightHint] = useState(false);
   const [unlockToast, setUnlockToast] = useState("");
   const [unlockBusy, setUnlockBusy] = useState("");
@@ -1808,7 +1823,7 @@ function App() {
     const footer = document.querySelector("main > footer");
     if (header) ro.observe(header);
     if (footer) ro.observe(footer);
-    for (const sel of [".top-right", "header .brand", ".flight-actions", ".phone-actions", ".phone-hud", ".touch-controls"]) {
+    for (const sel of [".top-right", "header .brand", ".flight-actions", ".phone-actions", ".phone-hud", ".touch-controls", ".instruments", ".ck-panel"]) {
       const el = document.querySelector(sel);
       if (el) ro.observe(el);
     }
@@ -1863,8 +1878,15 @@ function App() {
   }, []);
   useEffect(() => {
     if (!flightHint) return;
-    const timer = window.setTimeout(() => setFlightHint(false), 7000);
-    return () => window.clearTimeout(timer);
+    const timer = window.setTimeout(() => setFlightHint(false), 4000);
+    const hide = () => setFlightHint(false);
+    window.addEventListener("pointerdown", hide, { once: true });
+    window.addEventListener("keydown", hide, { once: true });
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("pointerdown", hide);
+      window.removeEventListener("keydown", hide);
+    };
   }, [flightHint]);
   const returnMap = () => {
     active.current = false;
@@ -1949,7 +1971,8 @@ function App() {
           <span className="live-dot" /> <span>{status}</span>
           {isSignedIn && entitlement.state && !entitlement.state.entitled && (
             <span className="trial-chip" data-trial={formatTrialClock(entitlement.state.trialRemainingMs)}>
-              Trial {formatTrialClock(trialMs ?? entitlement.state.trialRemainingMs)}
+              <span className="plan-full">Trial {formatTrialClock(trialMs ?? entitlement.state.trialRemainingMs)}</span>
+              <span className="plan-short">Trial</span>
             </span>
           )}
           {isSignedIn ? (
@@ -1970,7 +1993,8 @@ function App() {
                     setBillingOpen(true);
                   }}
                 >
-                  {subscriptionSummary(entitlement.state)}
+                  <span className="plan-full">{subscriptionSummary(entitlement.state)}</span>
+                  <span className="plan-short">{entitlement.state.lifetime ? "Life" : entitlement.state.cancelAtPeriodEnd ? "Until" : "Pro"}</span>
                 </button>
               )}
               <UserButton>
@@ -2457,7 +2481,9 @@ function App() {
                 setCam(camera.current);
               }}
             >
-              {`◉ ${cameraLabels[cam]}`} <kbd>C</kbd>
+              <span className="cam-full">{`◉ ${cameraLabels[cam]}`}</span>
+              <span className="cam-compact">{cameraLabels[cam]}</span>{" "}
+              <kbd>C</kbd>
             </button>
             <select
               aria-label="Camera view"
@@ -2588,7 +2614,6 @@ function App() {
             </button>
           )}
           </div>
-          </div>
           <div className="phone-actions">
             <button
               aria-label={aircraft.engine === "saucer" ? "Warp" : "Speed boost"}
@@ -2620,18 +2645,29 @@ function App() {
               AP
             </button>
             <button
+              type="button"
+              className="phone-menu-btn"
+              aria-expanded={flightMenu}
+              aria-label="Flight menu"
+              onClick={() => setFlightMenu(!flightMenu)}
+            >
+              Menu
+            </button>
+            <button
+              className="phone-secondary"
               aria-pressed={muted}
               onClick={toggleMute}
             >
               {soundLabel}
             </button>
             <button
+              className="phone-secondary"
               aria-expanded={gaugesExpanded}
               onClick={() => setGaugesExpanded(!gaugesExpanded)}
             >
               Gauges
             </button>
-            <div className="gauge-size" role="group" aria-label="Instrument size">
+            <div className="gauge-size phone-secondary" role="group" aria-label="Instrument size">
               <button
                 type="button"
                 aria-label="Smaller gauges"
@@ -2650,6 +2686,25 @@ function App() {
                 ]
               </button>
             </div>
+          </div>
+          {flightMenu && (
+            <div className="flight-menu" role="dialog" aria-label="Flight menu">
+              <button type="button" aria-pressed={muted} onClick={toggleMute}>{soundLabel}</button>
+              <button type="button" aria-expanded={gaugesExpanded} onClick={() => setGaugesExpanded(!gaugesExpanded)}>Gauges</button>
+              <div className="gauge-size" role="group" aria-label="Instrument size">
+                <button type="button" aria-label="Smaller gauges" disabled={gaugeSize === "sm"} onClick={() => persistGaugeSize(stepGaugeSize(gaugeSize, -1))}>[</button>
+                <span aria-live="polite">{gaugeSize.toUpperCase()}</span>
+                <button type="button" aria-label="Larger gauges" disabled={gaugeSize === "xl"} onClick={() => persistGaugeSize(stepGaugeSize(gaugeSize, 1))}>]</button>
+              </div>
+              <button type="button" onClick={() => { setCredits(true); setFlightMenu(false); }}>Credits</button>
+              <button type="button" onClick={() => { setHelp(true); setFlightMenu(false); }}>Controls</button>
+              {isSignedIn ? (
+                <UserButton />
+              ) : (
+                <button type="button" onClick={() => { openAuth("signIn"); setAuthOpen(true); setFlightMenu(false); }}>Sign in</button>
+              )}
+            </div>
+          )}
           </div>
           <div className="phone-hud" aria-label="Compact flight instruments">
             <span>
@@ -2670,7 +2725,15 @@ function App() {
               <small>HDG</small>
               {String(Math.round(f.heading) % 360).padStart(3, "0")}°
             </span>
+            <span className="hud-att" aria-label={`Attitude pitch ${Math.round(f.pitch)} roll ${Math.round(f.roll)}`}>
+              <small>ATT</small>
+              <i style={{ transform: `rotate(${-f.roll}deg) translateY(${Math.max(-6, Math.min(6, f.pitch * 0.25))}px)` }} />
+            </span>
             <span>
+              <small>VS</small>
+              {fmtVs(f.vs, units)}
+            </span>
+            <span className="hud-agl">
               <small>{altLabel(units)} AGL</small>
               {fmtInt(altFromM(f.alt - ground.current, units))}
             </span>
@@ -2691,6 +2754,14 @@ function App() {
           <div className="reticle">
             ┈┈ <span>⌖</span> ┈┈
           </div>
+          {cam === "cockpit" && destination && nav && (
+            <div className="cockpit-nav" role="status" aria-label="Destination">
+              <span>{destination.iata || destination.name}</span>
+              <span>BRG {String(Math.round(nav.bearing) % 360).padStart(3, "0")}°</span>
+              <span>{formatDistanceUnits(nav.distanceMeters, units)}</span>
+              <span>{nav.holding ? "HOLD" : `ETA ${formatEta(nav.etaSec)}`}</span>
+            </div>
+          )}
           {cam === "cockpit" && <Cockpit flight={f} aircraft={aircraft} units={units} />}
           {touchVisible && (
             <TouchControls
@@ -2715,17 +2786,23 @@ function App() {
               role="group"
               aria-label="Instrument size"
             >
-              {GAUGE_SIZES.map((size) => (
-                <button
-                  key={size}
-                  type="button"
-                  aria-label={`Gauge size ${size.toUpperCase()}`}
-                  aria-pressed={gaugeSize === size}
-                  onClick={() => persistGaugeSize(size)}
-                >
-                  {size.toUpperCase()}
-                </button>
-              ))}
+              <button
+                type="button"
+                aria-label="Smaller gauges"
+                disabled={gaugeSize === "sm"}
+                onClick={() => persistGaugeSize(stepGaugeSize(gaugeSize, -1))}
+              >
+                [
+              </button>
+              <span aria-live="polite">{gaugeSize.toUpperCase()}</span>
+              <button
+                type="button"
+                aria-label="Larger gauges"
+                disabled={gaugeSize === "xl"}
+                onClick={() => persistGaugeSize(stepGaugeSize(gaugeSize, 1))}
+              >
+                ]
+              </button>
             </div>
             <Instrument
               label="AIRSPEED"
@@ -2739,7 +2816,7 @@ function App() {
                 unit={(f.warp ?? 0) > 0 ? `WARP ${f.warp}` : machNumber(f) >= 1 ? "SUPERSONIC" : "TAS"}
               />
             )}
-            <div className="attitude">
+            <div className="attitude" data-gauge="attitude">
               <div
                 style={{
                   transform: `rotate(${-f.roll}deg) translateY(${f.pitch * 1.2}px)`,
@@ -2762,11 +2839,13 @@ function App() {
               value={Math.round(f.throttle * 100)}
               unit={aircraft.engine !== "saucer" && isHoverCapable(aircraft) ? `% · HOVER ${Math.round(HOVER_COLLECTIVE * 100)}` : "%"}
             />
+            <div className="inst-agl">
             <Instrument
               label="CLEARANCE"
               value={fmtInt(altFromM(f.alt - ground.current, units))}
               unit={`${altLabel(units)} AGL`}
             />
+            </div>
             {hasRetractableGear(aircraft.id) && (
               <div className="gear-ind" data-gear={gearAnimStatus} aria-label={`Landing gear ${gearAnimStatus}`}>
                 <small>GEAR</small>
@@ -3201,6 +3280,15 @@ function App() {
     </main>
   );
 }
+const SHORT_LABEL: Record<string, string> = {
+  AIRSPEED: "SPD",
+  ALTITUDE: "ALT",
+  "VERTICAL SPEED": "VS",
+  THROTTLE: "THR",
+  COLLECTIVE: "COLL",
+  FORWARD: "FWD",
+  CLEARANCE: "AGL",
+};
 function Instrument({
   label,
   value,
@@ -3212,7 +3300,10 @@ function Instrument({
 }) {
   return (
     <div className="instrument">
-      <small>{label}</small>
+      <small>
+        <span className="lbl-full">{label}</span>
+        <span className="lbl-short">{SHORT_LABEL[label] || label}</span>
+      </small>
       <strong>{value}</strong>
       <span>{unit}</span>
     </div>
