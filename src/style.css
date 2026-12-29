@@ -399,20 +399,24 @@ footer button {
   position: absolute;
   bottom: 85px;
   left: 50%;
-  transform: translateX(-50%) scale(var(--gauge-scale, 1));
+  transform: translateX(-50%) scale(min(var(--gauge-scale, 1), var(--gauge-fit, 1)));
   transform-origin: bottom center;
   display: flex;
-  gap: 25px;
+  gap: 12px;
   align-items: center;
   background: #0a1822e8;
   border: 1px solid #ffffff24;
-  border-radius: 12px;
-  padding: 20px 28px;
+  border-radius: 8px;
+  padding: 8px 12px;
   backdrop-filter: blur(14px);
-  max-width: calc(100vw - 24px);
+  max-width: calc(100vw - 16px);
 }
 .instrument {
-  min-width: 85px;
+  min-width: 64px;
+  flex-shrink: 0;
+}
+.instruments > * {
+  flex-shrink: 0;
 }
 .instrument small {
   font-size: 8px;
@@ -421,17 +425,17 @@ footer button {
   display: block;
 }
 .instrument strong {
-  font: 30px "Space Grotesk";
+  font: 22px "Space Grotesk";
   display: block;
-  margin: 6px 0;
+  margin: 2px 0;
 }
 .instrument > span {
   font: 8px monospace;
   color: #a4f4be;
 }
 .attitude {
-  width: 85px;
-  height: 85px;
+  width: 56px;
+  height: 56px;
   border-radius: 50%;
   overflow: hidden;
   border: 3px solid #506c7b;
@@ -447,10 +451,10 @@ footer button {
 }
 .attitude > span {
   position: absolute;
-  top: 35%;
-  left: 17%;
+  top: 32%;
+  left: 12%;
   color: #b6f8c9;
-  font-size: 18px;
+  font-size: 13px;
 }
 .alert {
   position: absolute;
@@ -1148,19 +1152,20 @@ html.in-flight .globe {
   [data-touch="true"] .phone-hud {
     display: flex;
     position: absolute;
-    top: calc(58px + env(safe-area-inset-top, 0px));
+    top: auto;
+    bottom: calc(var(--touch-clear, 128px) + 6px);
     left: 50%;
-    transform: translateX(-50%) scale(var(--gauge-scale, 1));
-    transform-origin: top center;
+    transform: translateX(-50%) scale(min(var(--gauge-scale, 1), var(--gauge-fit, 1)));
+    transform-origin: bottom center;
     z-index: 3;
-    gap: 24px;
+    gap: 10px;
     align-items: center;
     background: #0b1b25b5;
     border: 1px solid #ffffff18;
     border-radius: 6px;
-    padding: 5px 14px;
+    padding: 4px 8px;
     pointer-events: none;
-    font: 15px monospace;
+    font: 13px monospace;
     color: #c3f9d5;
     max-width: 96%;
     white-space: nowrap;
@@ -1178,19 +1183,22 @@ html.in-flight .globe {
   }
   [data-touch="true"][data-gauges="expanded"] .instruments {
     display: flex;
-    top: calc(103px + env(safe-area-inset-top, 0px));
-    bottom: auto;
-    width: calc(100% - 24px);
+    top: auto;
+    bottom: calc(var(--touch-clear, 128px) + 6px);
+    width: calc(100% - 16px);
     max-width: 640px;
     max-height: none;
-    padding: 6px 10px;
-    gap: 8px;
+    padding: 6px 8px;
+    gap: 6px;
     flex-wrap: wrap;
     background: #0b1b25e5;
     border: 1px solid #ffffff30;
     box-shadow: none;
-    transform: translateX(-50%) scale(var(--gauge-scale, 1));
-    transform-origin: top center;
+    transform: translateX(-50%) scale(min(var(--gauge-scale, 1), var(--gauge-fit, 1)));
+    transform-origin: bottom center;
+  }
+  [data-touch="true"][data-gauges="expanded"] .phone-hud {
+    display: none;
   }
   [data-touch="true"][data-gauges="expanded"] .gauge-size-panel {
     display: none;
@@ -1246,9 +1254,10 @@ html.in-flight .globe {
   }
   [data-touch="true"] .cesium-viewer-bottom {
     bottom: 2px !important;
-    max-width: 100%;
+    max-width: calc(100% - 16px);
     font-size: 7px;
-    right: 4px;
+    left: max(8px, env(safe-area-inset-left, 0px)) !important;
+    right: auto !important;
   }
   [data-touch="true"] .alert {
     top: 43%;
@@ -2002,7 +2011,7 @@ button[data-ap="hold"] {
   right: 0;
   bottom: 0;
   width: 100%;
-  height: 44%;
+  height: min(30vh, 250px);
 }
 .ck-hud {
   position: absolute;
@@ -2014,8 +2023,8 @@ button[data-ap="hold"] {
 .cockpit-art .ck-num { fill: #f4f4f4; font: 700 15px system-ui, sans-serif; }
 .cockpit-art .ck-unit { fill: #cfd5d9; font: 600 10px system-ui, sans-serif; letter-spacing: 1px; }
 .cockpit-art .ck-dig { fill: #f4f4f4; font: 700 13px ui-monospace, monospace; }
-.cockpit-art .ck-tape { fill: #fff; font: 700 15px ui-monospace, monospace; }
-.cockpit-art .ck-box { fill: #fff; font: 700 22px ui-monospace, monospace; }
+.cockpit-art .ck-tape { fill: #fff; font: 700 12px ui-monospace, monospace; }
+.cockpit-art .ck-box { fill: #fff; font: 700 16px ui-monospace, monospace; }
 .cockpit-art .ck-ladder { fill: #fff; font: 700 13px ui-monospace, monospace; }
 .cockpit-art .ck-mag { fill: #ff7ce9; font: 700 16px ui-monospace, monospace; }
 .cockpit-art .ck-grn { fill: #6dff8a; font: 700 18px ui-monospace, monospace; }
@@ -3171,9 +3180,10 @@ html.in-flight main[data-touch="false"] .cesium-viewer-bottom {
   max-width: 48%;
 }
 html.in-flight main[data-touch="false"] .instruments {
-  bottom: calc(34px + env(safe-area-inset-bottom, 0px));
-  padding-top: 12px;
-  padding-bottom: 12px;
+  bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  padding-top: 6px;
+  padding-bottom: 6px;
+  width: max-content;
   max-width: calc(100vw - 16px);
 }
 html.in-flight main[data-touch="false"] .flight-hint {
@@ -3334,9 +3344,10 @@ html.in-flight main[data-touch="false"] .flight-hint {
     max-width: 48%;
   }
   html.in-flight main[data-touch="true"] .instruments {
-    bottom: calc(34px + env(safe-area-inset-bottom, 0px));
-    padding-top: 12px;
-    padding-bottom: 12px;
+    bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+    padding-top: 6px;
+    padding-bottom: 6px;
+    width: max-content;
     max-width: calc(100vw - 16px);
   }
   html.in-flight main[data-touch="true"] .flight-hint {
@@ -3385,20 +3396,76 @@ html.in-flight main[data-touch="false"] .flight-hint {
 /* Cockpit view: only the cockpit's own gauges — no HUD panel, no compact
  * phone HUD (the cockpit art carries airspeed / altitude / heading). */
 html.in-flight main[data-camera="cockpit"] .instruments,
-html.in-flight main[data-camera="cockpit"] .phone-hud {
+html.in-flight main[data-camera="cockpit"] .phone-hud,
+html.in-flight main[data-camera="cockpit"] .flight-hint,
+html.in-flight main[data-camera="cockpit"] .gauge-size,
+html.in-flight main[data-camera="cockpit"] .gauge-size-panel {
+  display: none !important;
+}
+/* Touch throttle already shows the setting; drop the duplicate cockpit bar. */
+html.in-flight main[data-camera="cockpit"][data-touch="true"] .ck-panel [data-gauge="throttle"] {
+  display: none;
+}
+/* Cockpit already shows heading on its own instruments. Keep destination
+ * readouts when a route is active; drop the duplicate compass tape. */
+html.in-flight main[data-camera="cockpit"] .heading-strip .hdg-tape,
+html.in-flight main[data-camera="cockpit"] .heading-strip .hdg-readout {
+  display: none;
+}
+html.in-flight main[data-camera="cockpit"] .heading-strip[data-nav="off"] {
   display: none !important;
 }
 html.in-flight main[data-camera="cockpit"][data-touch="true"] .cockpit-art {
   display: block;
 }
-/* Portrait phones: lift the cockpit panel above the sticks/throttle so its
- * gauges aren't hidden under them; a shadow fills the strip below with panel
- * dark. (Landscape: the sticks sit in the corners, gauges stay clear.) */
-@media (max-width: 600px) and (orientation: portrait) {
+/* Portrait phones and tablets: lift the panel above the sticks. Landscape
+ * phones keep the panel on the bottom edge and inset it between the sticks. */
+@media (orientation: portrait), (min-width: 601px) and (min-height: 501px) {
   html.in-flight main[data-camera="cockpit"][data-touch="true"] .cockpit-art {
+    top: 0;
     bottom: var(--touch-clear, 0px);
-    /* stop 32px short of the bottom: the Cesium / Google credit lives there */
-    box-shadow: 0 calc(var(--touch-clear, 0px) - 32px - env(safe-area-inset-bottom, 0px)) 0 0 #15191c;
+    height: auto;
+  }
+}
+/* Landscape phones: keep the panel between the sticks when there is room.
+ * On short, narrow landscape the sticks leave too little width, so lift the
+ * panel above them and let the gauges use most of the screen. */
+@media (max-height: 500px) and (orientation: landscape) and (min-width: 780px) {
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .ck-panel {
+    left: 23%;
+    right: auto;
+    width: 52%;
+    height: min(46vh, 168px);
+    bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+  }
+  /* Chase gauges sit on the bottom edge, between the sticks, not over the aircraft. */
+  html.in-flight main[data-touch="true"] .phone-hud {
+    top: auto !important;
+    bottom: calc(22px + env(safe-area-inset-bottom, 0px)) !important;
+    max-width: min(54vw, 440px);
+    transform: translateX(-50%) scale(min(var(--gauge-scale, 1), var(--gauge-fit, 1)));
+    transform-origin: bottom center;
+  }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  html.in-flight main[data-touch="true"] .phone-hud {
+    top: auto !important;
+    bottom: calc(22px + env(safe-area-inset-bottom, 0px)) !important;
+    max-width: min(54vw, 440px);
+  }
+}
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 779px) {
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .cockpit-art {
+    top: 0;
+    bottom: var(--touch-clear, 120px);
+    height: auto;
+  }
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .ck-panel {
+    left: 6%;
+    right: auto;
+    width: 88%;
+    height: min(40vh, 148px);
+    bottom: 0;
   }
 }
 /* Narrow desktop / tablet: the full instrument row must fit the width. */
@@ -3409,14 +3476,16 @@ html.in-flight main[data-camera="cockpit"][data-touch="true"] .cockpit-art {
     padding-right: 12px;
   }
   html.in-flight main .instruments .instrument {
-    min-width: 0;
+    min-width: 56px;
+    flex-shrink: 0;
   }
 }
 /* Phones: each top row stacks under the measured bottom of the one above
  * (layoutFlightHud), so wrapped rows never overlap. */
 @media (max-width: 600px), (max-height: 500px) and (max-width: 1100px) {
   html.in-flight main[data-touch="true"] .phone-hud {
-    top: calc(max(var(--fa-b, 52px), var(--pa-b, 52px)) + 6px);
+    top: auto;
+    bottom: calc(var(--touch-clear, 128px) + 6px);
   }
   html.in-flight main[data-touch="true"] .rotate-hint {
     top: calc(max(var(--fa-b, 52px), var(--pa-b, 52px), var(--ph-b, 120px)) + 6px);
@@ -3456,4 +3525,238 @@ html.in-flight header .top-right .cl-userButtonTrigger {
   min-height: 34px;
   padding: 3px !important;
   border-radius: 8px;
+}
+
+/* Compact overlays: slim strips, open windshield, no stacked duplicates. */
+html.in-flight .heading-strip,
+html.in-flight .heading-strip[data-nav="on"] {
+  padding: 3px 10px 4px;
+  font-size: 18px;
+}
+html.in-flight .cesium-viewer-bottom {
+  left: max(8px, env(safe-area-inset-left, 0px)) !important;
+  right: auto !important;
+  z-index: 6;
+}
+@media (max-width: 700px) {
+  html.in-flight main[data-touch="false"]:not([data-camera="cockpit"]) .heading-strip,
+  html.in-flight main[data-touch="false"]:not([data-camera="cockpit"]) .heading-strip[data-nav="on"] {
+    position: fixed;
+    top: auto;
+    bottom: calc(128px + env(safe-area-inset-bottom, 0px));
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+    width: auto;
+    min-width: 0;
+    max-width: min(72vw, 280px);
+    font-size: 16px;
+    padding: 2px 8px 3px;
+    z-index: 4;
+  }
+  html.in-flight main[data-touch="false"]:not([data-camera="cockpit"]) .heading-strip .hdg-tape {
+    display: none;
+  }
+  html.in-flight main[data-touch="false"] .flight-actions {
+    max-width: 58vw;
+  }
+  html.in-flight .instruments {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 4px 6px;
+    left: 8px;
+    right: 8px;
+    width: auto;
+    max-width: none;
+    transform: none;
+    justify-content: space-between;
+  }
+  html.in-flight .gauge-size-panel {
+    display: none;
+  }
+  html.in-flight .instruments .inst-agl,
+  html.in-flight .phone-hud .hud-agl,
+  html.in-flight .flight-hint {
+    display: none;
+  }
+  html.in-flight main .instruments .instrument {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+  html.in-flight .instrument .lbl-full {
+    display: none;
+  }
+  html.in-flight .instrument .lbl-short {
+    display: inline;
+  }
+  html.in-flight main footer .legal-link {
+    display: none;
+  }
+  html.in-flight main[data-touch="false"] .hud-top {
+    grid-template-columns: 1fr;
+    row-gap: 4px;
+  }
+  html.in-flight main[data-touch="false"] .heading-strip,
+  html.in-flight main[data-touch="false"] .hud-right {
+    grid-column: 1;
+    justify-self: center;
+  }
+  html.in-flight main[data-touch="false"] .hud-right {
+    justify-self: end;
+  }
+}
+@media (max-width: 700px) and (max-height: 500px) and (orientation: landscape) {
+  html.in-flight main[data-touch="false"]:not([data-camera="cockpit"]) .heading-strip,
+  html.in-flight main[data-touch="false"]:not([data-camera="cockpit"]) .heading-strip[data-nav="on"] {
+    top: calc(var(--chrome-top, 44px) + 6px);
+    bottom: auto;
+  }
+}
+@media (max-height: 500px) {
+  .ck-panel {
+    height: min(42vh, 168px);
+  }
+  .cockpit-art[data-short="1"] .ck-panel {
+    height: min(44vh, 172px);
+  }
+  html.in-flight .flight-hint {
+    display: none;
+  }
+  html.in-flight .phone-hud {
+    gap: 8px;
+    font-size: 12px;
+    padding: 3px 6px;
+  }
+  html.in-flight .phone-actions button,
+  html.in-flight .flight-actions button,
+  html.in-flight .flight-actions select {
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .ck-panel {
+    height: min(32vh, 220px);
+  }
+  .cockpit-art[data-phone="1"] .ck-panel {
+    height: min(36vh, 230px);
+  }
+  html.in-flight main[data-touch="true"] .cockpit-art[data-touch-panel="1"] .ck-panel {
+    height: min(24vh, 168px);
+  }
+  html.in-flight main[data-touch="true"] .rotate-hint,
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .rotate-hint {
+    top: calc(max(var(--fa-b, 52px), var(--pa-b, 52px)) + 8px) !important;
+    bottom: auto !important;
+  }
+}
+@media (max-width: 920px) {
+  html.in-flight .instruments .gauge-size-panel {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  html.in-flight main[data-touch="false"] .flight-actions {
+    flex-wrap: wrap;
+    max-width: 46vw;
+  }
+  html.in-flight main[data-touch="false"] .heading-strip {
+    max-width: 42vw;
+  }
+}
+.instrument .lbl-short {
+  display: none;
+}
+@media (max-width: 420px) {
+  html.in-flight .instruments {
+    gap: 4px;
+    padding: 3px 4px;
+  }
+  html.in-flight .instruments .attitude {
+    width: 40px;
+    height: 40px;
+  }
+  html.in-flight .instruments .instrument strong {
+    font-size: 16px;
+  }
+  html.in-flight .instruments .instrument > span {
+    font-size: 7px;
+  }
+}
+.phone-hud .hud-att {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 28px;
+}
+.phone-hud .hud-att i {
+  display: block;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid #8fb8c4;
+  background: linear-gradient(#326481 50%, #77644a 50%);
+}
+/* Desktop cockpits: keep the bottom gauges above the credit strip. */
+html.in-flight main[data-camera="cockpit"][data-touch="false"] .cockpit-art {
+  top: 0;
+  bottom: calc(36px + env(safe-area-inset-bottom, 0px));
+  height: auto;
+}
+@media (max-height: 500px) {
+  html.in-flight main[data-camera="cockpit"][data-touch="false"] .cockpit-art {
+    bottom: calc(28px + env(safe-area-inset-bottom, 0px));
+  }
+}
+@media (max-width: 700px) {
+  html.in-flight main[data-camera="cockpit"][data-touch="false"] .cockpit-art {
+    bottom: calc(46px + env(safe-area-inset-bottom, 0px));
+  }
+}
+/* Short landscape: keep MACH and gear inside the strip. */
+@media (max-height: 420px) {
+  html.in-flight main[data-touch="false"] .instruments {
+    gap: 6px;
+    padding-left: 8px;
+    padding-right: 8px;
+    max-width: calc(100vw - 12px);
+  }
+  html.in-flight main[data-touch="false"] .instruments .instrument {
+    min-width: 0;
+  }
+  html.in-flight main[data-touch="false"] .gauge-size-panel,
+  html.in-flight main[data-touch="false"] .instruments .inst-agl {
+    display: none;
+  }
+}
+/* Narrow desktop: keep the logo, chips and credits from colliding. */
+@media (max-width: 480px) {
+  html.in-flight main[data-touch="false"] header {
+    gap: 6px;
+    padding-left: max(8px, env(safe-area-inset-left, 0px));
+    padding-right: max(8px, env(safe-area-inset-right, 0px));
+  }
+  html.in-flight main[data-touch="false"] .brand-logo {
+    height: 20px;
+    max-width: 108px;
+    object-fit: contain;
+    object-position: left center;
+  }
+  html.in-flight main[data-touch="false"] .top-right {
+    gap: 4px;
+  }
+  html.in-flight main[data-touch="false"] .top-right button,
+  html.in-flight main[data-touch="false"] .top-right a,
+  html.in-flight main[data-touch="false"] .top-right .admin-link {
+    padding-left: 6px;
+    padding-right: 6px;
+    font-size: 11px;
+  }
+  html.in-flight main[data-touch="false"] .cesium-viewer-bottom {
+    bottom: calc(26px + env(safe-area-inset-bottom, 0px)) !important;
+    max-width: calc(100% - 16px);
+  }
+  html.in-flight main[data-touch="false"] .instruments {
+    bottom: calc(48px + env(safe-area-inset-bottom, 0px));
+  }
 }

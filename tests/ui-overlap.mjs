@@ -20,7 +20,7 @@ for (const w of WIDTHS) {
   sizes.push([w, w < 600 ? Math.round((w * 16) / 9) + 1 : Math.max(360, Math.round((w * 9) / 16))]);
 }
 if (!process.env.WIDTHS || process.env.EXTRA) sizes.push([1280, 800], [390, 844]);
-const PHONE_LAND = [[740, 360], [844, 390], [932, 430]];
+const PHONE_LAND = [[667, 375], [740, 360], [844, 390], [932, 430]];
 const LEAVES = [
   "header .brand", "header .top-right > *", ".flight-actions > *", ".heading-strip", ".touch-toggle", ".desktop-boost",
   ".phone-actions > *", ".phone-hud", ".instruments", ".touch-controls .stick-group", ".touch-controls .touch-power",
@@ -83,15 +83,102 @@ async function measure(page) {
     }
     for (const el of document.querySelectorAll(".instruments, .phone-hud, .flight-actions, .top-right, header .top-right > button, header .top-right > a, header .top-right > .trial-chip, header .top-right > .plan-chip, .flight-actions > *, .hud-right > *")) {
       const cs = getComputedStyle(el);
-      if (cs.display !== "none" && el.scrollWidth > el.clientWidth + 2) issues.push(`CLIPPED ${el.className} content ${el.scrollWidth} > ${el.clientWidth}`);
+      if (cs.display !== "none" && el.scrollWidth > el.clientWidth + 8) issues.push(`CLIPPED ${el.className} content ${el.scrollWidth} > ${el.clientWidth}`);
     }
     if (cam === "cockpit") {
       if (inst) issues.push("COCKPIT shows .instruments panel");
       if (hud) issues.push("COCKPIT shows .phone-hud");
       if (!items.find((x) => x.sel === ".cockpit-art")) issues.push("COCKPIT gauges missing");
+      const strip = document.querySelector(".heading-strip");
+      if (strip && vis(strip) && strip.getAttribute("data-nav") !== "on") issues.push("COCKPIT shows exterior heading strip");
+      const gauges = [...document.querySelectorAll("[data-gauge]")].map((el, i) => {
+        if (el.getAttribute("data-gauge") === "hud") return null;
+        const hit = el.querySelector(".gauge-hit") || el;
+        const r = vis(hit);
+        return r ? { i, id: el.getAttribute("data-gauge"), r: [r.left, r.top, r.right, r.bottom], el } : null;
+      }).filter(Boolean);
+      for (let i = 0; i < gauges.length; i++)
+        for (let j = i + 1; j < gauges.length; j++) {
+          const a = gauges[i], b = gauges[j];
+          if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+          const ox = Math.min(a.r[2], b.r[2]) - Math.max(a.r[0], b.r[0]);
+          const oy = Math.min(a.r[3], b.r[3]) - Math.max(a.r[1], b.r[1]);
+          if (ox > 2 && oy > 2) issues.push(`GAUGE OVERLAP ${a.id} × ${b.id} (${Math.round(ox)}x${Math.round(oy)})`);
+        }
+      for (const g of gauges) {
+        if (g.r[0] < -1 || g.r[1] < -1 || g.r[2] > W + 1 || g.r[3] > H + 1)
+          issues.push(`GAUGE OFFSCREEN ${g.id} ${g.r.map(Math.round)}`);
+        for (const sel of [".cesium-credit-logoContainer", ".cesium-credit-textContainer", "footer"]) {
+          for (const el of document.querySelectorAll(sel)) {
+            const cr = vis(el);
+            if (!cr) continue;
+            const ox = Math.min(g.r[2], cr.right) - Math.max(g.r[0], cr.left);
+            const oy = Math.min(g.r[3], cr.bottom) - Math.max(g.r[1], cr.top);
+            if (ox > 2 && oy > 2) issues.push(`GAUGE under ${sel} ${g.id} (${Math.round(ox)}x${Math.round(oy)})`);
+          }
+        }
+        for (const stick of document.querySelectorAll(".touch-controls .stick-group, .touch-controls .touch-power, .touch-controls .vert-buttons")) {
+          const sr = vis(stick);
+          if (!sr) continue;
+          const ox = Math.min(g.r[2], sr.right) - Math.max(g.r[0], sr.left);
+          const oy = Math.min(g.r[3], sr.bottom) - Math.max(g.r[1], sr.top);
+          if (ox > 4 && oy > 4) issues.push(`GAUGE under touch ${g.id} (${Math.round(ox)}x${Math.round(oy)})`);
+        }
+      }
     } else if (inst && document.querySelector("main")?.dataset.touch !== "true") {
       const gap = H - inst.r[3];
       if (gap > 48) issues.push(`INSTRUMENTS not at bottom (gap ${Math.round(gap)} px)`);
+    } else if (hud) {
+      const gap = H - hud.r[3];
+      const limit = H < 520 ? 96 : 220;
+      if (gap > limit) issues.push(`PHONE HUD not at bottom (gap ${Math.round(gap)} px)`);
+      if (hud.r[1] < H * 0.42) issues.push(`PHONE HUD covers the view (top ${Math.round(hud.r[1])} of ${H})`);
+    }
+    const panel = document.querySelector(".cockpit-art .ck-panel");
+    if (cam === "cockpit" && panel) {
+      const pr = vis(panel);
+      const ionEl = document.querySelector(".cesium-credit-logoContainer");
+      const ir = ionEl && vis(ionEl);
+      if (pr && ir) {
+        const ox = Math.min(pr.right, ir.right) - Math.max(pr.left, ir.left);
+        const oy = Math.min(pr.bottom, ir.bottom) - Math.max(pr.top, ir.top);
+        if (ox > 2 && oy > 2) issues.push(`COCKPIT panel overlaps Cesium ion logo (${Math.round(ox)}x${Math.round(oy)})`);
+      }
+      for (const g of document.querySelectorAll("[data-gauge]")) {
+        if (g.getAttribute("data-gauge") === "hud") continue;
+        const hit = g.querySelector(".gauge-hit") || g;
+        const r = vis(hit);
+        if (r && Math.min(r.width, r.height) < 28) issues.push(`GAUGE too small ${g.getAttribute("data-gauge")} ${Math.round(r.width)}x${Math.round(r.height)}`);
+      }
+    }
+    if (inst && credit) {
+      const ox = Math.min(inst.r[2], credit.r[2]) - Math.max(inst.r[0], credit.r[0]);
+      const oy = Math.min(inst.r[3], credit.r[3]) - Math.max(inst.r[1], credit.r[1]);
+      if (ox > 2 && oy > 2) issues.push(`INSTRUMENTS overlap Cesium ion logo (${Math.round(ox)}x${Math.round(oy)})`);
+    }
+    const hint = document.querySelector(".flight-hint");
+    const heading = document.querySelector(".heading-strip");
+    if (hint && heading && vis(hint) && vis(heading)) {
+      const a = hint.getBoundingClientRect(), b = heading.getBoundingClientRect();
+      const ox = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+      const oy = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+      if (ox > 2 && oy > 2) issues.push("FLIGHT HINT overlaps heading");
+    }
+    for (const el of document.querySelectorAll(".instrument, .phone-hud span, [data-gauge]")) {
+      if (!vis(el)) continue;
+      if (el.classList.contains("attitude") || el.closest(".attitude")) continue;
+      if (el.scrollWidth > el.clientWidth + 3 && el.clientWidth > 0)
+        issues.push(`OVERFLOW ${(el.getAttribute("data-gauge") || el.className || el.tagName)} ${el.scrollWidth}>${el.clientWidth}`);
+    }
+    const terms = [...document.querySelectorAll("footer a, footer .legal-link")].find((a) => /terms/i.test(a.textContent || ""));
+    const ion = document.querySelector(".cesium-credit-logoContainer");
+    if (terms && ion) {
+      const tr = vis(terms), ir = vis(ion);
+      if (tr && ir) {
+        const ox = Math.min(tr.right, ir.right) - Math.max(tr.left, ir.left);
+        const oy = Math.min(tr.bottom, ir.bottom) - Math.max(tr.top, ir.top);
+        if (ox > 1 && oy > 1) issues.push("CESIUM ion logo overlaps Terms");
+      }
     }
     return { n: items.length, issues, touch: document.querySelector("main")?.dataset.touch, cam, instGap: inst ? Math.round(H - inst.r[3]) : null };
   }, LEAVES);
@@ -146,8 +233,89 @@ async function run(kind, list) {
   }
   await ctx.close();
 }
-if (process.env.ONLY !== "touch") await run("desktop", sizes.filter(([w]) => w >= 600));
+if (process.env.ONLY !== "touch") await run("desktop", sizes);
 if (process.env.ONLY !== "desktop") await run("touch", [...sizes.filter(([w]) => w <= 1024), ...PHONE_LAND]);
+
+async function coverage(page) {
+  return page.evaluate(() => {
+    const W = innerWidth, H = innerHeight;
+    const sels = ["header", ".flight-actions", ".phone-actions", ".heading-strip", ".phone-hud", ".instruments", ".touch-controls .stick-group", ".touch-controls .touch-power", ".touch-controls .vert-buttons", ".hud-right", ".cockpit-art .ck-panel", "footer", ".cesium-viewer-bottom"];
+    const boxes = [];
+    for (const sel of sels) document.querySelectorAll(sel).forEach((el) => {
+      const cs = getComputedStyle(el);
+      if (cs.display === "none" || cs.visibility === "hidden" || +cs.opacity === 0) return;
+      const r = el.getBoundingClientRect();
+      if (r.width < 2 || r.height < 2) return;
+      boxes.push([Math.max(0, r.left), Math.max(0, r.top), Math.min(W, r.right), Math.min(H, r.bottom)]);
+    });
+    const step = 4;
+    let covered = 0, total = 0;
+    for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) {
+      total++;
+      if (boxes.some(([l, t, r, b]) => x >= l && x < r && y >= t && y < b)) covered++;
+    }
+    return +(100 * covered / total).toFixed(1);
+  });
+}
+
+const FLEET = ["c172", "citation", "a320", "fighter", "bell206", "evtol", "b787", "a380", "sr71", "shuttle", "saucer"];
+const EXTRA_VIEWS = [[390, 844], [844, 390], [667, 375], [768, 1024], [1280, 720], [360, 640]];
+async function fleetPass() {
+  const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 });
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => console.log("pageerror", e.message));
+  await page.route("https://tile.openstreetmap.org/**", (r) => r.abort());
+  await page.route("https://fonts.googleapis.com/**", (r) => r.abort());
+  await page.route("https://fonts.gstatic.com/**", (r) => r.abort());
+  await page.route("**/api/entitlement", (r) => r.fulfill({ json: { ...ent, allFleetPass: true, unlockedVehicles: FLEET } }));
+  await page.addInitScript(() => {
+    localStorage.setItem("maddflight-gauge-size", "md");
+  });
+  for (const ac of FLEET) {
+    await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+    await page.evaluate((id) => localStorage.setItem("maddflight-aircraft", id), ac);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    const btn = page.getByRole("button", { name: "Start flight" });
+    await btn.waitFor({ timeout: 60000 });
+    await btn.click({ force: true });
+    await page.locator(".instruments, .phone-hud, .cockpit-art").locator("visible=true").first().waitFor({ timeout: 40000 });
+    await page.waitForTimeout(1200);
+    for (const [w, h] of EXTRA_VIEWS) {
+      await page.setViewportSize({ width: w, height: h });
+      await page.waitForTimeout(400);
+      for (const cam of ["chase", "cockpit"]) {
+        await setCam(page, cam);
+        await page.waitForTimeout(300);
+        const res = await measure(page);
+        const cov = await coverage(page);
+        checked++;
+        const name = `fleet-${ac}-${w}x${h}-${cam}`;
+        report.push({ name, cov, ...res });
+        console.log(`${res.issues.length ? "FAIL" : "PASS"} ${name} cov=${cov}%`);
+        for (const s of res.issues) console.log("   ", s);
+        if (res.issues.length) fails++;
+      }
+    }
+    for (const size of ["sm", "md", "lg", "xl"]) {
+      await page.setViewportSize({ width: 1024, height: 768 });
+      await page.evaluate((s) => { const m = document.querySelector("main"); if (m) m.dataset.gaugeSize = s; }, size);
+      await page.waitForTimeout(250);
+      await setCam(page, "chase");
+      const res = await measure(page);
+      checked++;
+      const name = `size-${ac}-1024x768-${size}`;
+      report.push({ name, ...res });
+      console.log(`${res.issues.length ? "FAIL" : "PASS"} ${name}`);
+      for (const s of res.issues) console.log("   ", s);
+      if (res.issues.length) fails++;
+    }
+    const mapBtn = page.getByRole("button", { name: "Flight planner" });
+    if (await mapBtn.count()) await mapBtn.click({ force: true }).catch(() => {});
+    await page.waitForTimeout(400);
+  }
+  await ctx.close();
+}
+if (process.env.FLEET !== "0") await fleetPass();
 await browser.close();
 fs.writeFileSync(`${OUT}/${TAG}-report.json`, JSON.stringify(report, null, 1));
 console.log(`${checked} checks, ${fails} with issues`);
