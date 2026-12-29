@@ -6,9 +6,13 @@ import { createHmac, generateKeyPairSync, sign } from "node:crypto";
 
 const DAY = 86_400_000;
 const WHSEC = "whsec_test_only";
-const users = new Map<string, { public_metadata: any; private_metadata: any }>();
+const users = new Map<string, { public_metadata: any; private_metadata: any; email?: string }>();
 const subs = new Map<string, any>();
 const checkoutSessions = new Map<string, any>();
+const customersByEmail = new Map<string, Array<{ id: string }>>();
+const checkoutCreates: URLSearchParams[] = [];
+let rejectTermsConsent = false;
+let rejectAutomaticTax = false;
 const stripeCalls: string[] = [];
 const realFetch = globalThis.fetch;
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -16,8 +20,11 @@ const jwk = publicKey.export({ format: "jwk" });
 
 function userJson(id: string) {
   const u = users.get(id)!;
+  const emails = u.email
+    ? [{ id: "idn_1", object: "email_address", email_address: u.email, verification: { status: "verified" }, linked_to: [] }]
+    : [];
   return {
-    object: "user", id, email_addresses: [], primary_email_address_id: null, first_name: "T",
+    object: "user", id, email_addresses: emails, primary_email_address_id: u.email ? "idn_1" : null, first_name: "T",
     public_metadata: u.public_metadata, private_metadata: u.private_metadata, unsafe_metadata: {},
   };
 }
@@ -41,8 +48,34 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   if (url.hostname === "api.stripe.com") {
     stripeCalls.push(`${method} ${url.pathname}${init?.body ? "?" + String(init.body) : ""}`);
+    if (method === "POST" && url.pathname === "/v1/customers") {
+      return Response.json({ id: "cus_new", object: "customer" });
+    }
+    if (method === "GET" && url.pathname === "/v1/customers") {
+      const email = url.searchParams.get("email") || "";
+      return Response.json({ data: customersByEmail.get(email) || [] });
+    }
+    if (method === "POST" && url.pathname === "/v1/checkout/sessions") {
+      const params = new URLSearchParams(String(init?.body || ""));
+      checkoutCreates.push(params);
+      if (rejectAutomaticTax && params.get("automatic_tax[enabled]") === "true") {
+        return Response.json({ error: { message: "automatic tax is not available" } }, { status: 400 });
+      }
+      if (rejectTermsConsent && params.has("consent_collection[terms_of_service]")) {
+        return Response.json(
+          { error: { message: "consent_collection requires a terms of service URL" } },
+          { status: 400 },
+        );
+      }
+      return Response.json({ id: "cs_created", url: "https://checkout.stripe.com/c/pay/cs_created" });
+    }
     const checkout = url.pathname.match(/^\/v1\/checkout\/sessions\/([^/]+)$/);
     if (checkout && checkoutSessions.has(checkout[1])) return Response.json(checkoutSessions.get(checkout[1]));
+    if (method === "GET" && url.pathname === "/v1/subscriptions") {
+      const customer = url.searchParams.get("customer") || "";
+      const data = [...subs.values()].filter((s) => s.customer === customer && s.status === "active");
+      return Response.json({ data });
+    }
     const m = url.pathname.match(/^\/v1\/subscriptions\/([^/]+)$/);
     if (m && subs.has(m[1])) {
       if (method === "POST") {
@@ -323,6 +356,215 @@ test("unlock checkout without a configured price returns a friendly error", asyn
 test("billing portal route requires sign-in", async () => {
   const res = await worker.fetch(new Request("https://maddflight.maddisonempire.com/api/billing/portal", { method: "POST" }), { ...env, STRIPE_PORTAL_CONFIG: "bpc_test" });
   assert.equal(res.status, 401);
+});
+
+async function postCheckout(path: string, userId: string, body: unknown) {
+  return worker.fetch(
+    new Request(`https://maddflight.maddisonempire.com${path}`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${clerkToken(userId)}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify(body),
+    }),
+    env,
+  );
+}
+
+function seedCheckoutUser(id: string, customerId: string, email = `${id}@example.com`) {
+  users.set(id, {
+    email,
+    public_metadata: {},
+    private_metadata: { maddflight: { stripeCustomerId: customerId } },
+  });
+}
+
+function assertTaxCheckoutParams(params: URLSearchParams) {
+  assert.equal(params.get("automatic_tax[enabled]"), "true");
+  assert.equal(params.get("customer_update[address]"), "auto");
+  assert.equal(params.get("billing_address_collection"), "required");
+  assert.ok(params.get("customer"));
+}
+
+test("subscription checkout enables Stripe Tax and keeps Managed Payments off", async () => {
+  checkoutCreates.length = 0;
+  rejectTermsConsent = false;
+  rejectAutomaticTax = false;
+  seedCheckoutUser("user_sub_tax", "cus_existing");
+  const res = await postCheckout("/api/checkout", "user_sub_tax", { priceId: "price_m" });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal(checkoutCreates.length, 1);
+  const params = checkoutCreates[0];
+  assert.equal(params.get("mode"), "subscription");
+  assert.equal(params.get("customer"), "cus_existing");
+  assertTaxCheckoutParams(params);
+  assert.equal(params.get("managed_payments[enabled]"), "false");
+  assert.equal(params.get("consent_collection[terms_of_service]"), "required");
+});
+
+test("subscription checkout retries without terms consent and still sends tax params", async () => {
+  checkoutCreates.length = 0;
+  rejectTermsConsent = true;
+  rejectAutomaticTax = false;
+  seedCheckoutUser("user_sub_consent", "cus_consent");
+  const res = await postCheckout("/api/checkout", "user_sub_consent", { priceId: "price_y" });
+  rejectTermsConsent = false;
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal(checkoutCreates.length, 2);
+  assert.equal(checkoutCreates[0].get("consent_collection[terms_of_service]"), "required");
+  assert.equal(checkoutCreates[1].has("consent_collection[terms_of_service]"), false);
+  for (const params of checkoutCreates) {
+    assertTaxCheckoutParams(params);
+    assert.equal(params.get("managed_payments[enabled]"), "false");
+  }
+});
+
+test("subscription checkout does not retry without tax when Stripe rejects automatic tax", async () => {
+  checkoutCreates.length = 0;
+  rejectTermsConsent = false;
+  rejectAutomaticTax = true;
+  seedCheckoutUser("user_sub_taxfail", "cus_taxfail");
+  const res = await postCheckout("/api/checkout", "user_sub_taxfail", { priceId: "price_m" });
+  rejectAutomaticTax = false;
+  assert.equal(res.status, 502, await res.clone().text());
+  assert.ok(checkoutCreates.length >= 1);
+  for (const params of checkoutCreates) {
+    assert.equal(params.get("automatic_tax[enabled]"), "true");
+  }
+});
+
+test("unlock checkout enables Stripe Tax and collects a billing address", async () => {
+  checkoutCreates.length = 0;
+  rejectTermsConsent = false;
+  rejectAutomaticTax = false;
+  seedCheckoutUser("user_unlock_tax", "cus_unlock_tax");
+  const res = await postCheckout("/api/unlock/checkout", "user_unlock_tax", { sku: "bell206" });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal(checkoutCreates.length, 1);
+  const params = checkoutCreates[0];
+  assert.equal(params.get("mode"), "payment");
+  assert.equal(params.get("customer"), "cus_unlock_tax");
+  assert.equal(params.get("line_items[0][price]"), "price_unlock_bell");
+  assertTaxCheckoutParams(params);
+});
+
+test("unlock checkout does not retry without tax when Stripe rejects automatic tax", async () => {
+  checkoutCreates.length = 0;
+  rejectAutomaticTax = true;
+  seedCheckoutUser("user_unlock_taxfail", "cus_unlock_fail");
+  const res = await postCheckout("/api/unlock/checkout", "user_unlock_taxfail", { sku: "all-fleet" });
+  rejectAutomaticTax = false;
+  assert.equal(res.status, 502, await res.clone().text());
+  assert.equal(checkoutCreates.length, 1);
+  assert.equal(checkoutCreates[0].get("automatic_tax[enabled]"), "true");
+});
+
+test("checkout.session.completed grants a taxed one-time unlock from the price, not amount_total", async () => {
+  users.set("user_unlock_paid_tax", { public_metadata: {}, private_metadata: {} });
+  const res = await webhook("checkout.session.completed", {
+    id: "cs_unlock_taxed",
+    mode: "payment",
+    payment_status: "paid",
+    status: "complete",
+    amount_subtotal: 199,
+    amount_total: 216,
+    total_details: { amount_tax: 17 },
+    customer: "cus_unlock_paid_tax",
+    client_reference_id: "user_unlock_paid_tax",
+    metadata: { clerk_user_id: "user_unlock_paid_tax", maddflight_sku: "bell206" },
+  });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.deepEqual(meta("user_unlock_paid_tax").unlockedVehicles, ["c172", "bell206"]);
+});
+
+test("checkout.session.completed grants Pro when the invoice total includes tax", async () => {
+  users.set("user_tax_sub", { public_metadata: {}, private_metadata: {} });
+  subs.set("sub_tax", sub({ id: "sub_tax", customer: "cus_tax", metadata: { clerk_user_id: "user_tax_sub" } }));
+  const res = await webhook("checkout.session.completed", {
+    subscription: "sub_tax",
+    customer: "cus_tax",
+    client_reference_id: "user_tax_sub",
+    metadata: { clerk_user_id: "user_tax_sub" },
+    amount_subtotal: 499,
+    amount_total: 542,
+    total_details: { amount_tax: 43 },
+  });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal(meta("user_tax_sub").plan, "pro-month");
+  assert.ok(meta("user_tax_sub").periodEnd > Date.now() + 29 * DAY);
+});
+
+test("invoice.paid grants Pro when amount_paid includes tax", async () => {
+  users.set("user_invoice_tax", { public_metadata: {}, private_metadata: {} });
+  subs.set(
+    "sub_invoice_tax",
+    sub({ id: "sub_invoice_tax", customer: "cus_invoice_tax", metadata: { clerk_user_id: "user_invoice_tax" } }),
+  );
+  const res = await webhook("invoice.paid", {
+    subscription: "sub_invoice_tax",
+    amount_paid: 542,
+    amount_due: 542,
+    tax: 43,
+    subtotal: 499,
+  });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal(meta("user_invoice_tax").plan, "pro-month");
+});
+
+test("checkout verify grants a taxed unlock without comparing amount_total to the list price", async () => {
+  users.set("user_verify_tax", { public_metadata: {}, private_metadata: {} });
+  checkoutSessions.set("cs_verify_taxed", {
+    id: "cs_verify_taxed",
+    mode: "payment",
+    status: "complete",
+    payment_status: "paid",
+    amount_subtotal: 199,
+    amount_total: 216,
+    client_reference_id: "user_verify_tax",
+    metadata: { clerk_user_id: "user_verify_tax", maddflight_sku: "bell206" },
+  });
+  const res = await worker.fetch(
+    new Request("https://maddflight.maddisonempire.com/api/checkout/verify?session_id=cs_verify_taxed", {
+      headers: { authorization: `Bearer ${clerkToken("user_verify_tax")}` },
+    }),
+    env,
+  );
+  assert.equal(res.status, 200, await res.clone().text());
+  const body = await res.json();
+  assert.ok(body.unlockedVehicles.includes("bell206"));
+});
+
+test("restore grants Pro from the price ID when the subscription is taxed", async () => {
+  users.set("user_restore_tax", {
+    email: "restoretax@example.com",
+    public_metadata: {},
+    private_metadata: {},
+  });
+  customersByEmail.set("restoretax@example.com", [{ id: "cus_restore_tax" }]);
+  subs.set(
+    "sub_restore_tax",
+    sub({
+      id: "sub_restore_tax",
+      customer: "cus_restore_tax",
+      metadata: { clerk_user_id: "user_restore_tax" },
+    }),
+  );
+  const res = await worker.fetch(
+    new Request("https://maddflight.maddisonempire.com/api/restore", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${clerkToken("user_restore_tax")}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ email: "restoretax@example.com" }),
+    }),
+    env,
+  );
+  assert.equal(res.status, 200, await res.clone().text());
+  const body = await res.json();
+  assert.equal(body.restored, true);
+  assert.equal(meta("user_restore_tax").plan, "pro-month");
 });
 
 test.after(() => {

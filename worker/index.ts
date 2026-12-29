@@ -408,7 +408,9 @@ async function handleUnlockCheckout(request: Request, env: Env) {
     "metadata[maddflight_sku]": sku,
     "payment_intent_data[metadata][clerk_user_id]": user.id,
     "payment_intent_data[metadata][maddflight_sku]": sku,
-    "automatic_tax[enabled]": "false",
+    "automatic_tax[enabled]": "true",
+    "customer_update[address]": "auto",
+    billing_address_collection: "required",
   })) as { id: string; url: string };
   return json({ id: session.id, url: session.url });
 }
@@ -488,7 +490,9 @@ async function handleCheckout(request: Request, env: Env) {
     "metadata[clerk_user_id]": user.id,
     "subscription_data[metadata][clerk_user_id]": user.id,
     "subscription_data[metadata][plan]": plan,
-    "automatic_tax[enabled]": "false",
+    "automatic_tax[enabled]": "true",
+    "customer_update[address]": "auto",
+    billing_address_collection: "required",
     "managed_payments[enabled]": "false",
   };
   const consent = {
