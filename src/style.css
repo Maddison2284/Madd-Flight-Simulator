@@ -3841,6 +3841,10 @@ html.in-flight main[data-camera="cockpit"][data-touch="false"] .cockpit-art {
   width: min(78vw, 620px);
   height: 148px;
 }
+.cockpit-art[data-short="1"][data-cockpit="glass"] .ck-panel,
+.cockpit-art[data-short="1"][data-cockpit="airbus"] .ck-panel {
+  width: min(72vw, 456px);
+}
 .cockpit-art .ck-hud {
   clip-path: inset(0 0 36% 0);
 }
@@ -4005,6 +4009,10 @@ html.in-flight main[data-camera="cockpit"] .gauge-size-panel {
     transform: translateX(-50%);
     height: 148px;
   }
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .cockpit-art[data-cockpit="glass"] .ck-panel,
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .cockpit-art[data-cockpit="airbus"] .ck-panel {
+    width: min(52vw, 456px);
+  }
 }
 .cam-compact { display: none; }
 @media (max-width: 600px), (max-height: 500px) and (max-width: 1100px) {
@@ -4136,8 +4144,11 @@ html.in-flight main[data-camera="cockpit"] .cockpit-nav {
   html.in-flight .flight-actions .ap-toggle kbd {
     display: none;
   }
-  html.in-flight .hud-right {
+  html.in-flight .hud-right,
+  html.in-flight main[data-touch="true"] .hud-right {
+    flex-direction: row;
     flex-wrap: nowrap;
+    align-items: center;
     max-width: none;
   }
   html.in-flight main[data-touch="true"] .touch-stick {
@@ -4164,13 +4175,46 @@ html.in-flight main[data-camera="cockpit"] .cockpit-nav {
     bottom: calc(22px + env(safe-area-inset-bottom, 0px));
     transform: translateX(-50%);
   }
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .cockpit-art[data-short="1"][data-cockpit="glass"] .ck-panel,
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .cockpit-art[data-short="1"][data-cockpit="airbus"] .ck-panel,
+  html.in-flight main[data-camera="cockpit"] .cockpit-art[data-short="1"][data-cockpit="glass"] .ck-panel,
+  html.in-flight main[data-camera="cockpit"] .cockpit-art[data-short="1"][data-cockpit="airbus"] .ck-panel {
+    width: min(56vw, 456px);
+  }
 }
 @media (max-height: 500px) and (orientation: landscape) and (max-width: 779px) {
+  /* Sticks leave too little width for a readable glass pair, so lift the
+   * panel above them and let the displays keep their aspect ratio. */
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .cockpit-art {
+    top: 0;
+    bottom: var(--touch-clear, 118px);
+    height: auto;
+  }
   html.in-flight main[data-touch="true"][data-camera="cockpit"] .ck-panel,
   html.in-flight main[data-camera="cockpit"] .ck-panel {
-    width: min(46vw, 300px);
-    height: 124px;
-    bottom: calc(30px + env(safe-area-inset-bottom, 0px));
+    width: min(96vw, 560px);
+    height: 128px;
+    bottom: 4px;
+  }
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .cockpit-art[data-short="1"][data-cockpit="glass"] .ck-panel,
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .cockpit-art[data-short="1"][data-cockpit="airbus"] .ck-panel,
+  html.in-flight main[data-camera="cockpit"] .cockpit-art[data-short="1"][data-cockpit="glass"] .ck-panel,
+  html.in-flight main[data-camera="cockpit"] .cockpit-art[data-short="1"][data-cockpit="airbus"] .ck-panel {
+    width: min(92vw, 456px);
+    height: 140px;
+  }
+}
+/* Very short landscape: leave a band under the top buttons for the destination chip. */
+@media (max-height: 380px) and (orientation: landscape) and (max-width: 779px) {
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .ck-panel,
+  html.in-flight main[data-camera="cockpit"] .ck-panel {
+    height: 108px;
+  }
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .cockpit-art[data-short="1"][data-cockpit="glass"] .ck-panel,
+  html.in-flight main[data-touch="true"][data-camera="cockpit"] .cockpit-art[data-short="1"][data-cockpit="airbus"] .ck-panel,
+  html.in-flight main[data-camera="cockpit"] .cockpit-art[data-short="1"][data-cockpit="glass"] .ck-panel,
+  html.in-flight main[data-camera="cockpit"] .cockpit-art[data-short="1"][data-cockpit="airbus"] .ck-panel {
+    height: 112px;
   }
 }
 @media (max-width: 600px) and (orientation: portrait) {

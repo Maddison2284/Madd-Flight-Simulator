@@ -306,7 +306,7 @@ function Pfd({ x, y, w, h, s, id }: { x: number; y: number; w: number; h: number
 }
 
 function Nd({ x, y, w, h, s, title, gauge }: { x: number; y: number; w: number; h: number; s: Live; title: string; gauge: string }) {
-  const cx = x + w / 2, cy = y + h * 0.72, r = Math.min(w * 0.42, h * 0.46);
+  const cx = x + w / 2, cy = y + h * 0.50, r = Math.min(w * 0.28, h * 0.26);
   const ticks: ReactNode[] = [];
   for (let d = 0; d < 360; d += 30) {
     const rel = norm(d - s.hdg + 180) - 180;
@@ -458,8 +458,8 @@ function GlassDeck({ s, airbus, compact, phone, short }: { s: Live; airbus: bool
   if (short) {
     return (
       <g>
-        {panelBg(640, 156)}
-        <GlassBand s={s} airbus={airbus} x={100} y={10} pfdW={230} ndW={200} h={136} />
+        {panelBg(456, 156)}
+        <GlassBand s={s} airbus={airbus} x={8} y={10} pfdW={230} ndW={200} h={136} />
       </g>
     );
   }
@@ -640,7 +640,8 @@ export function Cockpit({ flight, aircraft, units = DEFAULT_UNITS }: { flight: F
   const shortH = kind === "glass" || kind === "airbus" ? 156 : kind === "hud" ? 120 : 148;
   const compactH = kind === "hud" ? 200 : kind === "glass" || kind === "airbus" ? 214 : 230;
   const compactW = kind === "glass" || kind === "airbus" ? 680 : 980;
-  const viewBox = phone ? `0 0 420 ${phoneH}` : short ? `0 0 640 ${shortH}` : compact ? `0 0 ${compactW} ${compactH}` : "0 0 1280 248";
+  const shortW = kind === "glass" || kind === "airbus" ? 456 : 640;
+  const viewBox = phone ? `0 0 420 ${phoneH}` : short ? `0 0 ${shortW} ${shortH}` : compact ? `0 0 ${compactW} ${compactH}` : "0 0 1280 248";
   return (
     <div className="cockpit-art" data-cockpit={kind} data-compact={compact || phone || short ? "1" : "0"} data-phone={phone ? "1" : "0"} data-short={short ? "1" : "0"} aria-label={`${aircraft.name} cockpit`}>
       <FrameSvg kind={kind} />

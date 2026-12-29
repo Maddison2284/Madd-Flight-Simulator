@@ -110,7 +110,17 @@ async function measure(page) {
       const panelBox = document.querySelector(".ck-panel")?.getBoundingClientRect();
       if (panelBox && panelBox.height > 8) {
         const floor = H - (document.querySelector("main")?.dataset.touch === "true" ? 8 : 48);
-        if (panelBox.bottom < H * 0.6) issues.push(`COCKPIT panel floating (bottom ${Math.round(panelBox.bottom)} of ${H})`);
+        const shortTouch = document.querySelector("main")?.dataset.touch === "true" && H <= 500 && W > H;
+        if (!shortTouch && panelBox.bottom < H * 0.6) issues.push(`COCKPIT panel floating (bottom ${Math.round(panelBox.bottom)} of ${H})`);
+        if (shortTouch) {
+          for (const sel of [".touch-controls .stick-group", ".touch-controls .touch-power"]) {
+            const box = document.querySelector(sel)?.getBoundingClientRect();
+            if (!box) continue;
+            const ox = Math.min(panelBox.right, box.right) - Math.max(panelBox.left, box.left);
+            const oy = Math.min(panelBox.bottom, box.bottom) - Math.max(panelBox.top, box.top);
+            if (ox > 2 && oy > 2) issues.push(`COCKPIT panel overlaps ${sel.includes("stick") ? "touch stick" : "throttle"}`);
+          }
+        }
         if (panelBox.bottom > floor + 80 && document.querySelector("main")?.dataset.touch !== "true")
           issues.push(`COCKPIT panel below floor (bottom ${Math.round(panelBox.bottom)})`);
       }
@@ -140,8 +150,20 @@ async function measure(page) {
         const max = kind === "engine" ? 2.15 : 2.05;
         const min = kind === "nd" ? 1.15 : 1.35;
         if (ratio < min || ratio > max) issues.push(`DISPLAY stretched ${kind} ${ratio.toFixed(2)} (${Math.round(r.width)}x${Math.round(r.height)})`);
+        if ((kind === "pfd" || kind === "nd") && r.height < 72) issues.push(`DISPLAY too small ${kind} ${Math.round(r.width)}x${Math.round(r.height)}`);
       }
-      const texts = [...document.querySelectorAll(".ck-panel text[data-readout], .ck-panel .ck-box, .ck-panel .ck-grn")].map((el) => {
+      for (const nd of document.querySelectorAll('[data-display="nd"], [data-gauge="tsd"]')) {
+        const tas = [...nd.querySelectorAll("text")].find((t) => (t.textContent || "").startsWith("TAS"));
+        const ring = nd.querySelector("circle");
+        if (!tas || !ring) continue;
+        const tr = tas.getBoundingClientRect();
+        const rr = ring.getBoundingClientRect();
+        const cx = (rr.left + rr.right) / 2, cy = (rr.top + rr.bottom) / 2, rad = rr.width / 2;
+        const px = Math.max(tr.left, Math.min(cx, tr.right));
+        const py = Math.max(tr.top, Math.min(cy, tr.bottom));
+        if (Math.hypot(px - cx, py - cy) < rad - 1) issues.push("TAS overlaps ND compass");
+      }
+      const texts = [...document.querySelectorAll(".ck-panel text[data-readout], .ck-panel .ck-box, .ck-panel .ck-grn, .ck-panel .ck-tape, .ck-panel .ck-mag")].map((el) => {
         const r = el.getBoundingClientRect();
         return r.width > 1 && r.height > 1 ? { t: (el.textContent || "").trim().slice(0, 18), r } : null;
       }).filter(Boolean);
