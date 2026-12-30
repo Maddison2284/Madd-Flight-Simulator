@@ -74,7 +74,48 @@ export const FLIGHT_CONTROL_SELECTOR = [
   "input",
   "select",
   "textarea",
+  ".help",
+  ".credits",
+  ".clerk-modal",
+  ".auth-panel",
+  ".paywall-backdrop",
+  ".paywall",
+  ".billing-panel",
+  ".google-settings",
+  ".google-settings-backdrop",
+  "[role='dialog']",
+  "[aria-modal='true']",
 ].join(",");
+
+export type StickHitKind = "stick" | "canvas" | "other";
+
+/** Classify an event target or hit-test result relative to the flight stick. */
+export function classifyStickHit(
+  node: EventTarget | null,
+  stick: EventTarget | null,
+): StickHitKind {
+  if (typeof Element !== "undefined" && node instanceof Element) {
+    if (stick instanceof Element && (node === stick || stick.contains(node)))
+      return "stick";
+    if (typeof HTMLCanvasElement !== "undefined" && node instanceof HTMLCanvasElement)
+      return "canvas";
+    return "other";
+  }
+  return "other";
+}
+
+/** Stick gestures start on the stick itself, or on the scene canvas directly
+ * over the stick. Foreground overlays and other controls never drive it. */
+export function canClaimStickPointer(input: {
+  overStick: boolean;
+  target: StickHitKind;
+  hit?: StickHitKind | null;
+}): boolean {
+  if (input.target === "other") return false;
+  if (input.hit === "other") return false;
+  if (input.target === "stick") return true;
+  return input.overStick;
+}
 
 export function isFlightControlElement(node: EventTarget | null): boolean {
   if (typeof Element === "undefined" || !(node instanceof Element)) return false;

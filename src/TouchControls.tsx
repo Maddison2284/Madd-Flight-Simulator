@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { clamp } from "./physics";
 import {
+  canClaimStickPointer,
+  classifyStickHit,
   createStickSession,
   pointInRect,
   stickAxesFromPoint,
@@ -55,7 +57,18 @@ export function TouchControls({
       pointInRect(x, y, stickEl.current?.getBoundingClientRect(), 6);
     const claim = (e: PointerEvent) => {
       if (e.pointerType === "mouse" && e.button !== 0) return;
-      if (!overStick(e.clientX, e.clientY) && e.target !== stickEl.current)
+      const stick = stickEl.current;
+      const hit =
+        typeof document.elementFromPoint === "function"
+          ? document.elementFromPoint(e.clientX, e.clientY)
+          : null;
+      if (
+        !canClaimStickPointer({
+          overStick: overStick(e.clientX, e.clientY),
+          target: classifyStickHit(e.target, stick),
+          hit: hit ? classifyStickHit(hit, stick) : null,
+        })
+      )
         return;
       const started = stickPointerDown(session.current, e.pointerId);
       if (started === "ignore") return;
