@@ -58,6 +58,10 @@ import { ROTOR_PARTS, RotorAnimator } from "./rotors";
 import { GearAnimator, gearWarning, hasRetractableGear, initialGearUp, shouldAutoExtend, toggleGear } from "./gear";
 import { MAX_START_ALT_FT, altToSlider, sliderToAlt, startAltFt } from "./altitude";
 import { TouchControls, type TouchAxes } from "./TouchControls";
+import {
+  canStartCameraOrbit,
+  pointOverFlightControl,
+} from "./touch-input";
 import { Cockpit } from "./Cockpit";
 import {
   AIRCRAFT,
@@ -847,8 +851,6 @@ function App() {
     const pointers = new Map<number, { x: number; y: number }>();
     let pinch = 0;
     let lastTap = 0;
-    const onCanvas = (e: PointerEvent) =>
-      e.target instanceof HTMLCanvasElement && host.current?.contains(e.target);
     const orbitEnabled = () => active.current && camera.current !== "cockpit";
     const resetOrbit = () => {
       orbitTarget.current = { yaw: 0, pitch: 0 };
@@ -856,7 +858,29 @@ function App() {
       orbitInteractAt.current = 0;
     };
     const pointerDown = (e: PointerEvent) => {
-      if (!orbitEnabled() || !onCanvas(e)) return;
+      if (!orbitEnabled()) return;
+      const canvas = host.current?.querySelector("canvas") ?? null;
+      if (
+        e.target instanceof Node &&
+        host.current &&
+        !host.current.contains(e.target)
+      )
+        return;
+      const hit =
+        typeof document.elementFromPoint === "function"
+          ? document.elementFromPoint(e.clientX, e.clientY)
+          : null;
+      if (
+        !canStartCameraOrbit({
+          target: e.target,
+          clientX: e.clientX,
+          clientY: e.clientY,
+          canvas,
+          hit,
+          overControl: pointOverFlightControl(e.clientX, e.clientY),
+        })
+      )
+        return;
       if (e.pointerType !== "mouse") {
         const now = performance.now();
         if (pointers.size === 0 && now - lastTap < 300) resetOrbit();

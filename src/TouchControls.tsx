@@ -1,5 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { clamp } from "./physics";
+import {
+  createStickSession,
+  pointInRect,
+  stickAxesFromPoint,
+  stickForceRelease,
+  stickPointerDown,
+  stickPointerMove,
+  stickPointerUp,
+} from "./touch-input";
 export type TouchAxes = { pitch: number; roll: number; yaw: number };
 export function TouchControls({
   onAxes,
@@ -17,54 +26,91 @@ export function TouchControls({
   onHoldKey?: (key: string, down: boolean) => void;
 }) {
   const axes = useRef<TouchAxes>({ pitch: 0, roll: 0, yaw: 0 });
-  const pointer = useRef<number | null>(null),
+  const session = useRef(createStickSession()),
     rudders = useRef(new Map<number, number>());
+  const stickEl = useRef<HTMLDivElement>(null);
+  const onAxesRef = useRef(onAxes);
+  onAxesRef.current = onAxes;
   const [stick, setStick] = useState({ x: 0, y: 0 });
   const update = (patch: Partial<TouchAxes>) => {
     axes.current = { ...axes.current, ...patch };
-    onAxes(axes.current);
+    onAxesRef.current(axes.current);
   };
   const reset = () => {
-    pointer.current = null;
     rudders.current.clear();
     axes.current = { pitch: 0, roll: 0, yaw: 0 };
+    stickForceRelease(session.current);
     setStick({ x: 0, y: 0 });
-    onAxes(axes.current);
+    onAxesRef.current(axes.current);
+  };
+  const applyPoint = (clientX: number, clientY: number) => {
+    const box = stickEl.current?.getBoundingClientRect();
+    if (!box) return;
+    const sample = stickAxesFromPoint(clientX, clientY, box);
+    setStick({ x: sample.x, y: sample.y });
+    update({ roll: sample.roll, pitch: sample.pitch });
   };
   useEffect(() => {
+    const overStick = (x: number, y: number) =>
+      pointInRect(x, y, stickEl.current?.getBoundingClientRect(), 6);
+    const claim = (e: PointerEvent) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (!overStick(e.clientX, e.clientY) && e.target !== stickEl.current)
+        return;
+      const started = stickPointerDown(session.current, e.pointerId);
+      if (started === "ignore") return;
+      e.preventDefault();
+      e.stopPropagation();
+      try {
+        stickEl.current?.setPointerCapture(e.pointerId);
+      } catch {}
+      applyPoint(e.clientX, e.clientY);
+    };
+    const move = (e: PointerEvent) => {
+      if (!stickPointerMove(session.current, e.pointerId)) return;
+      e.preventDefault();
+      applyPoint(e.clientX, e.clientY);
+    };
+    const end = (e: PointerEvent) => {
+      if (!stickPointerUp(session.current, e.pointerId)) return;
+      setStick({ x: 0, y: 0 });
+      update({ roll: 0, pitch: 0 });
+    };
+    const cancelAll = () => {
+      if (session.current.pointerId === null && rudders.current.size === 0)
+        return;
+      reset();
+    };
     const visibility = () => {
       if (document.hidden) reset();
     };
+    const touchEnd = (e: TouchEvent) => {
+      if (e.touches.length === 0) cancelAll();
+    };
+    window.addEventListener("pointerdown", claim, { capture: true, passive: false });
+    window.addEventListener("pointermove", move, { capture: true, passive: false });
+    window.addEventListener("pointerup", end, true);
+    window.addEventListener("pointercancel", end, true);
+    window.addEventListener("lostpointercapture", end, true);
     window.addEventListener("blur", reset);
+    window.addEventListener("pagehide", reset);
     document.addEventListener("visibilitychange", visibility);
+    window.addEventListener("touchcancel", cancelAll, true);
+    window.addEventListener("touchend", touchEnd, true);
     return () => {
+      window.removeEventListener("pointerdown", claim, true);
+      window.removeEventListener("pointermove", move, true);
+      window.removeEventListener("pointerup", end, true);
+      window.removeEventListener("pointercancel", end, true);
+      window.removeEventListener("lostpointercapture", end, true);
       window.removeEventListener("blur", reset);
+      window.removeEventListener("pagehide", reset);
       document.removeEventListener("visibilitychange", visibility);
-      onAxes({ pitch: 0, roll: 0, yaw: 0 });
+      window.removeEventListener("touchcancel", cancelAll, true);
+      window.removeEventListener("touchend", touchEnd, true);
+      onAxesRef.current({ pitch: 0, roll: 0, yaw: 0 });
     };
   }, []);
-  function move(e: React.PointerEvent<HTMLDivElement>) {
-    if (pointer.current !== e.pointerId) return;
-    const b = e.currentTarget.getBoundingClientRect();
-    let x = (e.clientX - b.left - b.width / 2) / (b.width * 0.36),
-      y = (e.clientY - b.top - b.height / 2) / (b.height * 0.36);
-    const length = Math.hypot(x, y);
-    if (length > 1) {
-      x /= length;
-      y /= length;
-    }
-    setStick({ x, y });
-    update({
-      roll: Math.abs(x) < 0.08 ? 0 : x,
-      pitch: Math.abs(y) < 0.08 ? 0 : y,
-    });
-  }
-  function release(e: React.PointerEvent<HTMLDivElement>) {
-    if (pointer.current !== e.pointerId) return;
-    pointer.current = null;
-    setStick({ x: 0, y: 0 });
-    update({ roll: 0, pitch: 0 });
-  }
   function releaseRudder(e: React.PointerEvent<HTMLButtonElement>) {
     rudders.current.delete(e.pointerId);
     update({
@@ -135,22 +181,11 @@ export function TouchControls({
     >
       <div className="stick-group">
         <div
+          ref={stickEl}
           className="touch-stick"
           role="group"
           aria-label={vertical === "saucer" ? "Flight stick: push up to go up, down to go down, left or right to bank and turn" : "Flight stick: drag down to climb, up to descend, left or right to roll"}
-          onPointerDown={(e) => {
-            if (pointer.current !== null) return;
-            e.preventDefault();
-            pointer.current = e.pointerId;
-            try {
-              e.currentTarget.setPointerCapture(e.pointerId);
-            } catch {}
-            move(e);
-          }}
-          onPointerMove={move}
-          onPointerUp={release}
-          onPointerCancel={release}
-          onLostPointerCapture={release}
+          onContextMenu={(e) => e.preventDefault()}
         >
           <span className="stick-cross">＋</span>
           <span
