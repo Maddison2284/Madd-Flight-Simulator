@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  canClaimStickPointer,
   canStartCameraOrbit,
   createStickSession,
   pointInRect,
@@ -78,5 +79,31 @@ test("camera orbit starts on the canvas and never on a flight control", () => {
     }),
     false,
     "a canvas-targeted touch over the stick must not orbit",
+  );
+});
+
+test("stick claims canvas recovery over the stick and ignores foreground overlays", () => {
+  assert.equal(
+    canClaimStickPointer({ overStick: true, target: "stick", hit: "stick" }),
+    true,
+  );
+  assert.equal(
+    canClaimStickPointer({ overStick: true, target: "canvas", hit: "canvas" }),
+    true,
+    "canvas-targeted recovery still flies when the finger is over the stick",
+  );
+  assert.equal(
+    canClaimStickPointer({ overStick: true, target: "other", hit: "other" }),
+    false,
+    "a Controls / Credits / sign-in overlay over the stick must not drive it",
+  );
+  assert.equal(
+    canClaimStickPointer({ overStick: true, target: "canvas", hit: "other" }),
+    false,
+    "a canvas-targeted event whose hit is an overlay must not drive the stick",
+  );
+  assert.equal(
+    canClaimStickPointer({ overStick: false, target: "canvas", hit: "canvas" }),
+    false,
   );
 });
