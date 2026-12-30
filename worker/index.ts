@@ -411,6 +411,7 @@ async function handleUnlockCheckout(request: Request, env: Env) {
     "automatic_tax[enabled]": "true",
     "customer_update[address]": "auto",
     billing_address_collection: "required",
+    "managed_payments[enabled]": "false",
   })) as { id: string; url: string };
   return json({ id: session.id, url: session.url });
 }

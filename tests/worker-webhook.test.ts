@@ -434,7 +434,7 @@ test("subscription checkout does not retry without tax when Stripe rejects autom
   }
 });
 
-test("unlock checkout enables Stripe Tax and collects a billing address", async () => {
+test("unlock checkout enables Stripe Tax and keeps Managed Payments off", async () => {
   checkoutCreates.length = 0;
   rejectTermsConsent = false;
   rejectAutomaticTax = false;
@@ -447,6 +447,7 @@ test("unlock checkout enables Stripe Tax and collects a billing address", async 
   assert.equal(params.get("customer"), "cus_unlock_tax");
   assert.equal(params.get("line_items[0][price]"), "price_unlock_bell");
   assertTaxCheckoutParams(params);
+  assert.equal(params.get("managed_payments[enabled]"), "false");
 });
 
 test("unlock checkout does not retry without tax when Stripe rejects automatic tax", async () => {
