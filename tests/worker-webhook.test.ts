@@ -11,6 +11,8 @@ const subs = new Map<string, any>();
 const checkoutSessions = new Map<string, any>();
 const customersByEmail = new Map<string, Array<{ id: string }>>();
 const checkoutCreates: URLSearchParams[] = [];
+const invoices = new Map<string, any>();
+const invoiceUpdates: Array<{ id: string; params: URLSearchParams }> = [];
 let rejectTermsConsent = false;
 let rejectAutomaticTax = false;
 const stripeCalls: string[] = [];
@@ -83,6 +85,18 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
         if (p.has("cancel_at_period_end")) subs.get(m[1]).cancel_at_period_end = p.get("cancel_at_period_end") === "true";
       }
       return Response.json(subs.get(m[1]));
+    }
+    const invoice = url.pathname.match(/^\/v1\/invoices\/([^/]+)$/);
+    if (invoice) {
+      if (method === "GET" && invoices.has(invoice[1])) return Response.json(invoices.get(invoice[1]));
+      if (method === "POST") {
+        const params = new URLSearchParams(String(init?.body || ""));
+        invoiceUpdates.push({ id: invoice[1], params });
+        const current = { ...(invoices.get(invoice[1]) || { id: invoice[1], object: "invoice" }) };
+        if (params.has("statement_descriptor")) current.statement_descriptor = params.get("statement_descriptor");
+        invoices.set(invoice[1], current);
+        return Response.json(current);
+      }
     }
   }
   throw new Error(`unexpected fetch ${method} ${url.href}`);
@@ -401,6 +415,9 @@ test("subscription checkout enables Stripe Tax and keeps Managed Payments off", 
   assertTaxCheckoutParams(params);
   assert.equal(params.get("managed_payments[enabled]"), "false");
   assert.equal(params.get("consent_collection[terms_of_service]"), "required");
+  assert.equal(params.has("payment_intent_data[statement_descriptor_suffix]"), false);
+  assert.equal(params.has("payment_intent_data[statement_descriptor]"), false);
+  assert.equal(params.has("subscription_data[statement_descriptor_suffix]"), false);
 });
 
 test("subscription checkout retries without terms consent and still sends tax params", async () => {
@@ -417,6 +434,7 @@ test("subscription checkout retries without terms consent and still sends tax pa
   for (const params of checkoutCreates) {
     assertTaxCheckoutParams(params);
     assert.equal(params.get("managed_payments[enabled]"), "false");
+    assert.equal(params.has("payment_intent_data[statement_descriptor_suffix]"), false);
   }
 });
 
@@ -448,6 +466,10 @@ test("unlock checkout enables Stripe Tax and keeps Managed Payments off", async 
   assert.equal(params.get("line_items[0][price]"), "price_unlock_bell");
   assertTaxCheckoutParams(params);
   assert.equal(params.get("managed_payments[enabled]"), "false");
+  assert.equal(params.get("payment_intent_data[statement_descriptor_suffix]"), "FLIGHT");
+  assert.equal(params.has("payment_intent_data[statement_descriptor]"), false);
+  assert.equal(params.get("payment_intent_data[metadata][clerk_user_id]"), "user_unlock_tax");
+  assert.equal(params.get("payment_intent_data[metadata][maddflight_sku]"), "bell206");
 });
 
 test("unlock checkout does not retry without tax when Stripe rejects automatic tax", async () => {
@@ -566,6 +588,99 @@ test("restore grants Pro from the price ID when the subscription is taxed", asyn
   const body = await res.json();
   assert.equal(body.restored, true);
   assert.equal(meta("user_restore_tax").plan, "pro-month");
+});
+
+test("invoice.created sets FLIGHT on a draft Madd-Flight Pro renewal invoice", async () => {
+  invoiceUpdates.length = 0;
+  subs.set("sub_renew", sub({ id: "sub_renew", customer: "cus_renew", metadata: { clerk_user_id: "user_renew" } }));
+  invoices.set("in_renew", {
+    id: "in_renew",
+    object: "invoice",
+    status: "draft",
+    subscription: "sub_renew",
+    statement_descriptor: null,
+  });
+  const res = await webhook("invoice.created", {
+    id: "in_renew",
+    object: "invoice",
+    status: "draft",
+    subscription: "sub_renew",
+    billing_reason: "subscription_cycle",
+  });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal(invoiceUpdates.length, 1);
+  assert.equal(invoiceUpdates[0].id, "in_renew");
+  assert.equal(invoiceUpdates[0].params.get("statement_descriptor"), "FLIGHT");
+  assert.equal(invoices.get("in_renew").statement_descriptor, "FLIGHT");
+});
+
+test("invoice.created reads the subscription from parent.subscription_details", async () => {
+  invoiceUpdates.length = 0;
+  subs.set(
+    "sub_renew_parent",
+    sub({ id: "sub_renew_parent", customer: "cus_renew_parent", metadata: { clerk_user_id: "user_renew_parent" } }),
+  );
+  invoices.set("in_renew_parent", {
+    id: "in_renew_parent",
+    object: "invoice",
+    status: "draft",
+    parent: { subscription_details: { subscription: "sub_renew_parent" } },
+  });
+  const res = await webhook("invoice.created", {
+    id: "in_renew_parent",
+    status: "draft",
+    parent: { subscription_details: { subscription: "sub_renew_parent" } },
+  });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal(invoiceUpdates.length, 1);
+  assert.equal(invoiceUpdates[0].params.get("statement_descriptor"), "FLIGHT");
+});
+
+test("invoice.created does not edit a finalized Pro invoice", async () => {
+  invoiceUpdates.length = 0;
+  subs.set("sub_final", sub({ id: "sub_final", customer: "cus_final", metadata: { clerk_user_id: "user_final" } }));
+  invoices.set("in_final", { id: "in_final", object: "invoice", status: "paid", subscription: "sub_final" });
+  const res = await webhook("invoice.created", {
+    id: "in_final",
+    status: "paid",
+    subscription: "sub_final",
+    billing_reason: "subscription_create",
+  });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal(invoiceUpdates.length, 0);
+});
+
+test("invoice.created ignores Madd Shopping invoices on the shared account", async () => {
+  invoiceUpdates.length = 0;
+  subs.set(
+    "sub_shop_renew",
+    sub({
+      id: "sub_shop_renew",
+      customer: "cus_shop_renew",
+      metadata: {},
+      items: { data: [{ price: { id: "price_shop_tshirt" } }] },
+    }),
+  );
+  invoices.set("in_shop_renew", {
+    id: "in_shop_renew",
+    object: "invoice",
+    status: "draft",
+    subscription: "sub_shop_renew",
+  });
+  const res = await webhook("invoice.created", {
+    id: "in_shop_renew",
+    status: "draft",
+    subscription: "sub_shop_renew",
+  });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal(invoiceUpdates.length, 0);
+});
+
+test("invoice.created ignores invoices with no subscription", async () => {
+  invoiceUpdates.length = 0;
+  const res = await webhook("invoice.created", { id: "in_manual", status: "draft" });
+  assert.equal(res.status, 200, await res.clone().text());
+  assert.equal(invoiceUpdates.length, 0);
 });
 
 test.after(() => {

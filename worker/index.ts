@@ -75,6 +75,8 @@ const TRIAL_KEY = (userId: string) => `trial:${userId}`;
 const CODE_KEY = (code: string) => `code:${code}`;
 const CODE_INDEX = "codes:index";
 const SITE = "https://maddflight.maddisonempire.com";
+/** Card prefix is MADDSHOP; this suffix yields "MADDSHOP* FLIGHT" on card statements. */
+const CARD_STATEMENT_SUFFIX = "FLIGHT";
 
 type ClerkUser = {
   id: string;
@@ -408,6 +410,7 @@ async function handleUnlockCheckout(request: Request, env: Env) {
     "metadata[maddflight_sku]": sku,
     "payment_intent_data[metadata][clerk_user_id]": user.id,
     "payment_intent_data[metadata][maddflight_sku]": sku,
+    "payment_intent_data[statement_descriptor_suffix]": CARD_STATEMENT_SUFFIX,
     "automatic_tax[enabled]": "true",
     "customer_update[address]": "auto",
     billing_address_collection: "required",
@@ -480,6 +483,10 @@ async function handleCheckout(request: Request, env: Env) {
     return json({ error: "You already have an active Madd-Flight Pro subscription." }, 409);
   }
   const customer = await ensureCustomer(env, user);
+  // Checkout subscription mode cannot take payment_intent_data (payment mode
+  // only). subscription_data has no statement_descriptor_suffix. The first
+  // charge_automatically invoice is finalized immediately, so Pro's card
+  // suffix is applied later on draft renewal invoices (invoice.created).
   const params: Record<string, string> = {
     mode: "subscription",
     customer,
@@ -783,6 +790,24 @@ function invoiceSubscriptionId(invoice: Record<string, unknown>): string | undef
   return parent?.subscription_details?.subscription || undefined;
 }
 
+/** Renewal invoices stay draft for about an hour. For card charges, Stripe
+ * uses Invoice.statement_descriptor as the suffix when no suffix is set, so
+ * FLIGHT becomes "MADDSHOP* FLIGHT". Only Madd-Flight Pro invoices are ours. */
+async function applyFlightStatementDescriptor(env: Env, invoice: Record<string, unknown>) {
+  const invoiceId = String(invoice.id || "");
+  if (!invoiceId.startsWith("in_")) return;
+  if (invoice.status && invoice.status !== "draft") return;
+  const subId = invoiceSubscriptionId(invoice);
+  if (!subId) return;
+  const sub = (await stripe(env, "GET", `/v1/subscriptions/${subId}`)) as Record<string, unknown>;
+  if (!isOurSubscription(env, sub)) return;
+  const current = (await stripe(env, "GET", `/v1/invoices/${invoiceId}`)) as { status?: string };
+  if (current.status !== "draft") return;
+  await stripe(env, "POST", `/v1/invoices/${invoiceId}`, {
+    statement_descriptor: CARD_STATEMENT_SUFFIX,
+  });
+}
+
 async function handleStripeWebhook(request: Request, env: Env) {
   if (!env.STRIPE_WEBHOOK_SECRET) return json({ error: "Webhook secret is not configured." }, 503);
   const sig = request.headers.get("stripe-signature") || "";
@@ -800,6 +825,8 @@ async function handleStripeWebhook(request: Request, env: Env) {
     event.type === "customer.subscription.deleted"
   ) {
     if (isOurSubscription(env, obj)) await applyStripeSubscription(env, obj);
+  } else if (event.type === "invoice.created") {
+    await applyFlightStatementDescriptor(env, obj);
   } else if (event.type === "invoice.paid" || event.type === "invoice.payment_failed") {
     const subId = invoiceSubscriptionId(obj);
     if (subId) {
